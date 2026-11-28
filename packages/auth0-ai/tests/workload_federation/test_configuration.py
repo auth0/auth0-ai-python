@@ -76,11 +76,10 @@ class TestConfiguration:
         assert http.calls[0]["url"] == f"https://{DOMAIN}/oauth/token"
         assert provider.audiences == [f"https://{DOMAIN}/"]
 
-    def test_does_not_accept_secrets(self):
+    @pytest.mark.parametrize("secret", [{"client_secret": "secret"}, {"client_assertion_signing_key": "key"}])
+    def test_does_not_accept_secrets(self, secret):
         with pytest.raises(TypeError):
-            WorkloadFederation(StubProvider(), domain=DOMAIN, client_id=CLIENT_ID, client_secret="secret")
-        with pytest.raises(TypeError):
-            WorkloadFederation(StubProvider(), domain=DOMAIN, client_id=CLIENT_ID, client_assertion_signing_key="key")
+            WorkloadFederation(StubProvider(), domain=DOMAIN, client_id=CLIENT_ID, **secret)
 
     @pytest.mark.parametrize("expiry_buffer", [-1, "60", None, True, float("nan"), float("inf")])
     def test_expiry_buffer_must_be_zero_or_more(self, expiry_buffer):

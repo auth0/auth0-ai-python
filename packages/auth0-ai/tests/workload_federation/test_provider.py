@@ -24,7 +24,7 @@ class TestProviderFailures:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("make_provider", [
         lambda cause: (lambda audience: (_ for _ in ()).throw(cause)),
-        lambda cause: async_raiser(cause),
+        async_raiser,
     ])
     async def test_provider_error_is_wrapped(self, make_provider):
         cause = RuntimeError("the platform said no")
