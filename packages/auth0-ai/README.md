@@ -14,6 +14,26 @@ This SDK provides base abstractions for authentication and authorization in AI a
 pip install auth0-ai
 ```
 
+## Workload Federation
+
+`WorkloadFederation` gets Auth0 access tokens for a workload (for example a GitHub Actions job) by presenting the JWT its platform already issues. There is no client secret and no private key to manage.
+
+```python
+from auth0_ai.workload_federation import WorkloadFederation
+
+
+async def get_platform_token(audience: str) -> str:
+    # Return the JWT your platform issues for the given audience.
+    ...
+
+
+federation = WorkloadFederation(get_platform_token)  # reads AUTH0_DOMAIN and AUTH0_CLIENT_ID
+
+token = await federation.get_access_token("https://api.example.com")
+```
+
+See the [Workload Federation guide](https://github.com/auth0/auth0-ai-python/blob/main/packages/auth0-ai/docs/workload-federation.md) for configuration, getting the platform token, error handling and the one-time tenant setup.
+
 ---
 
 <p align="center">
