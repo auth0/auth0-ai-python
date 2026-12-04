@@ -233,6 +233,15 @@ class TestConcurrency:
         assert len(http.calls) == 2
 
     @pytest.mark.asyncio
+    async def test_separate_instances_do_not_share_an_exchange(self):
+        first, _, _ = make(http=StubHttpClient(token_response("first")))
+        second, _, _ = make(http=StubHttpClient(token_response("second")))
+
+        results = await asyncio.gather(first.get_access_token(AUDIENCE), second.get_access_token(AUDIENCE))
+
+        assert [r["access_token"] for r in results] == ["first", "second"]
+
+    @pytest.mark.asyncio
     async def test_concurrent_callers_all_see_the_failure(self):
         wf, http, _ = make(http=StubHttpClient(error_response(401)))
 

@@ -1,5 +1,6 @@
 """Retry signalling for the token request."""
 
+import math
 from collections.abc import Mapping
 
 from ..errors import WorkloadFederationError
@@ -20,5 +21,7 @@ def parse_retry_after(headers: Mapping[str, str]) -> float | None:
     try:
         seconds = float(value)
     except (TypeError, ValueError):
+        return None
+    if math.isnan(seconds):
         return None
     return max(seconds, 0)

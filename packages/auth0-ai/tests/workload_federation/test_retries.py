@@ -151,7 +151,7 @@ class TestRetries:
         assert sleeps == []
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("header", [{}, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}])
+    @pytest.mark.parametrize("header", [{}, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, {"Retry-After": "NaN"}])
     async def test_429_without_a_usable_retry_after_uses_the_default_backoff(self, header, sleeps):
         http = StubHttpClient(error_response(429, headers=header), token_response("ok"))
         wf, _, _ = make(http=http)
@@ -168,6 +168,38 @@ class TestRetries:
         await wf.get_access_token(AUDIENCE)
 
         assert sleeps == [0]
+
+    @pytest.mark.asyncio
+    async def test_server_error_honors_retry_after(self, sleeps):
+        http = StubHttpClient(error_response(503, headers={"Retry-After": "3"}), token_response("ok"))
+        wf, _, _ = make(http=http)
+
+        assert (await wf.get_access_token(AUDIENCE))["access_token"] == "ok"
+        assert sleeps == [3]
+
+    @pytest.mark.asyncio
+    async def test_server_error_without_retry_after_uses_the_default_backoff(self, sleeps):
+        http = StubHttpClient(error_response(503), token_response("ok"))
+        wf, _, _ = make(http=http)
+
+        await wf.get_access_token(AUDIENCE)
+
+        assert sleeps == [RETRY_BACKOFF_SECONDS]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("value", ["11", "600", "inf"])
+    async def test_server_error_retry_after_above_the_limit_is_network_without_waiting(self, value, sleeps):
+        http = StubHttpClient(error_response(503, headers={"retry-after": value}), token_response("ok"))
+        wf, _, _ = make(http=http)
+
+        with pytest.raises(WorkloadFederationError) as err:
+            await wf.get_access_token(AUDIENCE)
+
+        assert err.value.code == "NETWORK"
+        assert "503" in str(err.value)
+        assert "was not retried" in str(err.value)
+        assert len(http.calls) == 1
+        assert sleeps == []
 
     @pytest.mark.asyncio
     async def test_429_twice_is_rate_limited(self):

@@ -64,8 +64,8 @@ class AiohttpClient(HttpClient):
         Returns:
             HttpResponse with the status, headers and body text of the response.
         """
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as session:
-            async with session.post(url, data=dict(data)) as response:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout), trust_env=True) as session:
+            async with session.post(url, data=dict(data), allow_redirects=False) as response:
                 return HttpResponse(
                     status=response.status,
                     headers=dict(response.headers),

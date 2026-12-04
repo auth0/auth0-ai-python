@@ -89,6 +89,18 @@ class TestPlatformTokenHandling:
         assert PLATFORM_TOKEN not in "".join(traceback.format_exception(err.value))
 
     @pytest.mark.asyncio
+    async def test_invalid_json_response_keeps_the_body_out_of_the_error(self):
+        wf, _, _ = make(http=StubHttpClient(HttpResponse(200, {}, f"echo {PLATFORM_TOKEN}")))
+
+        with pytest.raises(WorkloadFederationError) as err:
+            await wf.get_access_token(AUDIENCE)
+
+        assert err.value.code == "UNEXPECTED_RESPONSE"
+        assert err.value.cause is None
+        assert err.value.__cause__ is None
+        assert err.value.__context__ is None
+
+    @pytest.mark.asyncio
     async def test_platform_token_is_not_kept_in_the_store(self):
         wf, _, _ = make()
 

@@ -2,6 +2,18 @@
 Errors raised by the workload federation module.
 """
 
+from typing import Final, Literal
+
+ErrorCode = Literal[
+    "CONFIG_MISSING",
+    "PROVIDER_FAILED",
+    "INVALID_CLIENT",
+    "ACCESS_DENIED",
+    "NETWORK",
+    "RATE_LIMITED",
+    "UNEXPECTED_RESPONSE",
+]
+
 
 class WorkloadFederationError(Exception):
     """
@@ -12,15 +24,15 @@ class WorkloadFederationError(Exception):
         cause: The underlying error, when there is one.
     """
 
-    CONFIG_MISSING = "CONFIG_MISSING"
-    PROVIDER_FAILED = "PROVIDER_FAILED"
-    INVALID_CLIENT = "INVALID_CLIENT"
-    ACCESS_DENIED = "ACCESS_DENIED"
-    NETWORK = "NETWORK"
-    RATE_LIMITED = "RATE_LIMITED"
-    UNEXPECTED_RESPONSE = "UNEXPECTED_RESPONSE"
+    CONFIG_MISSING: Final = "CONFIG_MISSING"
+    PROVIDER_FAILED: Final = "PROVIDER_FAILED"
+    INVALID_CLIENT: Final = "INVALID_CLIENT"
+    ACCESS_DENIED: Final = "ACCESS_DENIED"
+    NETWORK: Final = "NETWORK"
+    RATE_LIMITED: Final = "RATE_LIMITED"
+    UNEXPECTED_RESPONSE: Final = "UNEXPECTED_RESPONSE"
 
-    def __init__(self, code: str, message: str, cause: BaseException | None = None):
+    def __init__(self, code: ErrorCode, message: str, cause: BaseException | None = None):
         super().__init__(message)
         self.code = code
         self.cause = cause

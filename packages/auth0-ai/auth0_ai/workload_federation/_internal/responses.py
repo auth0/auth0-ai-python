@@ -25,7 +25,7 @@ def handle_response(response: HttpResponse, platform_token: str, token_audience:
         WorkloadFederationToken for a 200 response.
 
     Raises:
-        WorkloadFederationError: With code INVALID_CLIENT, ACCESS_DENIED, RATE_LIMITED or UNEXPECTED_RESPONSE.
+        WorkloadFederationError: With code INVALID_CLIENT, ACCESS_DENIED, RATE_LIMITED, NETWORK or UNEXPECTED_RESPONSE.
         RetryableError: For a 429 or a 5xx response, so the caller can retry once.
     """
     status = response.status
@@ -48,23 +48,18 @@ def handle_response(response: HttpResponse, platform_token: str, token_audience:
                 f"Auth0 refused the token request (access_denied{': ' + text if text else ''}). "
                 "Check that the client has a grant for the API and that the API identifier is registered.")
 
-    if status == 429:
+    if status == 429 or status >= 500:
+        if status == 429:
+            code, summary = WorkloadFederationError.RATE_LIMITED, "Auth0 rate limited the token request (429)"
+        else:
+            code, summary = WorkloadFederationError.NETWORK, f"Auth0 answered the token request with status {status}"
         retry_after = parse_retry_after(response.headers)
         if retry_after is not None and retry_after > MAX_RETRY_AFTER_SECONDS:
             raise WorkloadFederationError(
-                WorkloadFederationError.RATE_LIMITED,
-                f"Auth0 rate limited the token request (429) and asked to wait {retry_after:g} seconds, "
+                code,
+                f"{summary} and asked to wait {retry_after:g} seconds, "
                 f"which is above the {MAX_RETRY_AFTER_SECONDS:g} second limit, so it was not retried.")
-        raise RetryableError(
-            WorkloadFederationError(
-                WorkloadFederationError.RATE_LIMITED,
-                "Auth0 rate limited the token request (429)."),
-            retry_after)
-
-    if status >= 500:
-        raise RetryableError(WorkloadFederationError(
-            WorkloadFederationError.NETWORK,
-            f"Auth0 answered the token request with status {status}."))
+        raise RetryableError(WorkloadFederationError(code, f"{summary}."), retry_after)
 
     reason = describe_error(response.body).replace(platform_token, "[redacted]")
     raise WorkloadFederationError(
@@ -87,10 +82,14 @@ def parse_token(response: HttpResponse) -> WorkloadFederationToken:
     """
     try:
         body = json.loads(response.body)
-    except ValueError as err:
+        valid_json = True
+    except ValueError:
+        valid_json = False
+
+    if not valid_json:
         raise WorkloadFederationError(
             WorkloadFederationError.UNEXPECTED_RESPONSE,
-            "The token response is not valid JSON.", err)
+            "The token response is not valid JSON.")
 
     access_token = body.get("access_token") if isinstance(body, dict) else None
     expires_in = body.get("expires_in") if isinstance(body, dict) else None

@@ -32,6 +32,51 @@ class TestAiohttpClient:
         assert response.headers["Retry-After"] == "2"
 
     @pytest.mark.asyncio
+    async def test_redirect_is_returned_and_not_followed(self):
+        reached = []
+
+        async def target(request):
+            reached.append(dict(await request.post()))
+            return web.json_response({"access_token": "a"})
+
+        target_app = web.Application()
+        target_app.router.add_post("/oauth/token", target)
+        async with TestServer(target_app) as target_server:
+            location = str(target_server.make_url("/oauth/token"))
+
+            async def redirect(request):
+                raise web.HTTPTemporaryRedirect(location)
+
+            app = web.Application()
+            app.router.add_post("/oauth/token", redirect)
+            async with TestServer(app) as server:
+                response = await AiohttpClient().post_form(
+                    str(server.make_url("/oauth/token")), {"client_assertion": "secret"}, 5)
+
+        assert response.status == 307
+        assert reached == []
+
+    @pytest.mark.asyncio
+    async def test_proxy_environment_variables_are_honored(self, monkeypatch):
+        seen = []
+
+        async def proxy(request):
+            seen.append(str(request.url))
+            return web.json_response({"access_token": "a"})
+
+        app = web.Application()
+        app.router.add_route("*", "/{tail:.*}", proxy)
+        async with TestServer(app) as server:
+            monkeypatch.setenv("HTTP_PROXY", str(server.make_url("/")))
+            monkeypatch.delenv("NO_PROXY", raising=False)
+            monkeypatch.delenv("no_proxy", raising=False)
+
+            response = await AiohttpClient().post_form("http://tenant.invalid/oauth/token", {}, 5)
+
+        assert response.status == 200
+        assert len(seen) == 1
+
+    @pytest.mark.asyncio
     async def test_slow_server_times_out(self):
         async def handler(request):
             await asyncio.sleep(1)

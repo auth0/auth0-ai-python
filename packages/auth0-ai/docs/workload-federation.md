@@ -40,7 +40,7 @@ token = await federation.get_access_token("https://api.example.com")
 | `client_id` | The ID of the Workload Federation client. Defaults to the `AUTH0_CLIENT_ID` environment variable. |
 | `expiry_buffer` | Seconds before expiry at which a cached token is no longer reused. Defaults to `60`. |
 | `timeout` | Total timeout in seconds of each token request. Defaults to `5`. |
-| `http_client` | The HTTP client used for the token request. Defaults to an `aiohttp` based client. See [Testing your code](#testing-your-code). |
+| `http_client` | The HTTP client used for the token request. Defaults to an `aiohttp` based client that honors the `HTTPS_PROXY` and `NO_PROXY` environment variables. See [Testing your code](#testing-your-code). |
 
 A missing provider, domain or client ID raises `WorkloadFederationError` with the code `CONFIG_MISSING`. An `expiry_buffer` below zero or a `timeout` of zero or less raises `ValueError`.
 
@@ -80,7 +80,7 @@ A provider that raises, or returns something other than a non-empty string, fail
 
 Tokens are cached in memory per tenant, client and audience, and are reused until `expiry_buffer` seconds before they expire. A token that lives `expiry_buffer` seconds or less is therefore exchanged again on every call.
 
-Concurrent calls for the same audience share one request. Pass `force_refresh=True` to `get_access_token` to skip the cached token, for example after the client's rules changed.
+Concurrent calls for the same audience share one request. Pass `force_refresh=True` to `get_access_token` to skip the cached token, for example after the client's rules changed. A refresh that arrives while another request for the same audience is running joins that request instead of starting its own, and Auth0 can return the same `access_token` string when it is asked again within the same second.
 
 ## Errors and retries
 
@@ -94,9 +94,9 @@ Every failure raises `WorkloadFederationError`. Read its `code` to decide what t
 | `ACCESS_DENIED` | The client has no grant for the API, or the API is not registered (HTTP 403). The message carries the reason from Auth0. |
 | `NETWORK` | The request failed, timed out, or Auth0 answered with a 5xx status. |
 | `RATE_LIMITED` | Auth0 answered with a 429 status. |
-| `UNEXPECTED_RESPONSE` | Any other status, or a 200 response without a usable `access_token` and `expires_in`. |
+| `UNEXPECTED_RESPONSE` | Any other status, including a redirect, which is not followed. Also a 200 response without a usable `access_token` and `expires_in`. |
 
-A network failure, a 429 and a 5xx are retried once. For a 429 the wait is the `Retry-After` value from Auth0, otherwise half a second. If Auth0 asks to wait more than 10 seconds, the error is raised right away as `RATE_LIMITED`. A 401 and a 403 are never retried.
+A network failure, a 429 and a 5xx are retried once. For a 429 or a 5xx the wait is the `Retry-After` value from Auth0, otherwise half a second. If Auth0 asks to wait more than 10 seconds, the error is raised right away, as `RATE_LIMITED` for a 429 and as `NETWORK` for a 5xx. A 401 and a 403 are never retried.
 
 The platform token is never included in an error message. With a custom `http_client`, the underlying exception is also left out of `cause`, because it may contain the request form.
 
@@ -138,7 +138,9 @@ federation = WorkloadFederation(
 
 ## One-time tenant setup
 
-Use the Management API with a token that has the `workload_identity_issuers`, `clients`, `client_credentials` and `client_grants` scopes. Creating the client also needs `create:client_credentials`, because the client sets `client_authentication_methods`.
+Workload Federation must be enabled for your tenant. While it is off, every token request is rejected with `INVALID_CLIENT`, the same as for a bad platform token.
+
+Use the Management API with a token that has the scopes `create:workload_identity_issuers`, `create:clients`, `create:client_credentials`, `update:client_credentials` and `create:client_grants`. The client sets `client_authentication_methods`, which needs `create:client_credentials`, and changing it later needs `update:client_credentials`.
 
 1. Register the platform as an issuer. `jwks_uri` is where the platform publishes its public keys, and `mappings` lists the platform token claims your client rules can use. Mapped claims are written to your tenant logs on every successful exchange, so only map claims you are happy to see there.
 
@@ -167,7 +169,7 @@ The platform token must be issued for `https://<your tenant or custom domain>/`,
 
 ## Troubleshooting
 
-Every problem with the platform token returns `INVALID_CLIENT`, and the reason is in the tenant logs. Look for a `feccft` entry and read `details.client_authentication_error`. The usual causes are a platform token with the wrong audience or no `sub` claim, an issuer that does not match, and a rule that does not match.
+Every problem with the platform token returns `INVALID_CLIENT`, and the reason is in the tenant logs. Look for a `feccft` entry and read `details.client_authentication_error`. The usual causes are a platform token with the wrong audience or no `sub` claim, an issuer that does not match, a rule that does not match, and a tenant where Workload Federation is not enabled (see [One-time tenant setup](#one-time-tenant-setup)).
 
 A 401 can also be temporary, for example while Auth0 cannot reach the issuer's `jwks_uri`. Try again after a short wait before changing the setup.
 
