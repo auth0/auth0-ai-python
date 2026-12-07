@@ -63,6 +63,13 @@ class TestGetAccessToken:
         assert http.calls[0]["data"]["client_assertion"] == PLATFORM_TOKEN
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("token_type", [None, "", 5, ["Bearer"]])
+    async def test_unusable_token_type_falls_back_to_bearer(self, token_type):
+        wf, _, _ = make(http=StubHttpClient(token_response(token_type=token_type)))
+
+        assert (await wf.get_access_token(AUDIENCE))["token_type"] == "Bearer"
+
+    @pytest.mark.asyncio
     async def test_token_type_defaults_to_bearer(self):
         body = json.dumps({"access_token": "a", "expires_in": 3600})
         wf, _, _ = make(http=StubHttpClient(HttpResponse(200, {}, body)))
@@ -109,6 +116,7 @@ class TestGetAccessToken:
         first["access_token"] = "changed"
 
         assert (await wf.get_access_token(AUDIENCE))["access_token"] == "access-1"
+
 
 class TestCache:
     @pytest.mark.asyncio
@@ -204,6 +212,7 @@ class TestCache:
             await wf.get_access_token(AUDIENCE)
 
         assert (await wf.get_access_token(AUDIENCE))["access_token"] == "ok"
+
 
 class TestConcurrency:
     @pytest.mark.asyncio

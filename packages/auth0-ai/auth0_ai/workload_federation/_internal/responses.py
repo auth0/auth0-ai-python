@@ -98,9 +98,10 @@ def parse_token(response: HttpResponse) -> WorkloadFederationToken:
             WorkloadFederationError.UNEXPECTED_RESPONSE,
             "The token response has no access_token or a valid expires_in.")
 
+    token_type = body.get("token_type")
     return WorkloadFederationToken(
         access_token=access_token,
-        token_type=body.get("token_type") or "Bearer",
+        token_type=token_type if isinstance(token_type, str) and token_type else "Bearer",
         expires_at=int(time.time() + expires_in),
     )
 

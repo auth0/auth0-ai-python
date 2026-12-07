@@ -64,7 +64,7 @@ async def get_platform_token(audience: str) -> str:
             return (await response.json())["value"]
 ```
 
-On Kubernetes, read the projected service account token file. The audience is set in the pod spec.
+On Kubernetes, read the projected service account token file. The audience is set in the pod spec and must be exactly `https://<your tenant or custom domain>/`, because this function ignores the audience it receives.
 
 ```python
 def get_platform_token(audience: str) -> str:
@@ -72,9 +72,9 @@ def get_platform_token(audience: str) -> str:
         return token_file.read().strip()
 ```
 
-The function is called for every exchange, so return a newly issued token each time and keep its lifetime short. Auth0 does not currently reject a platform token that is presented twice while it is still valid. Auth0 accepts platform tokens of up to 4096 characters and a lifetime of up to one hour.
+The function is called for every exchange, so where the platform allows it, return a newly issued token each time and keep its lifetime short. The Kubernetes file above returns the same token until the platform rotates it. Auth0 does not currently reject a platform token that is presented twice while it is still valid. Auth0 accepts platform tokens of up to 4096 characters and a lifetime of up to one hour.
 
-A provider that raises, or returns something other than a non-empty string, fails with the code `PROVIDER_FAILED`.
+A provider that raises, or returns something other than a non-empty string, fails with the code `PROVIDER_FAILED`. A sync function runs on the event loop, so use an async function when getting the token is slow.
 
 ## Caching
 
@@ -96,7 +96,7 @@ Every failure raises `WorkloadFederationError`. Read its `code` to decide what t
 | `RATE_LIMITED` | Auth0 answered with a 429 status. |
 | `UNEXPECTED_RESPONSE` | Any other status, including a redirect, which is not followed. Also a 200 response without a usable `access_token` and `expires_in`. |
 
-A network failure, a 429 and a 5xx are retried once. For a 429 or a 5xx the wait is the `Retry-After` value from Auth0, otherwise half a second. If Auth0 asks to wait more than 10 seconds, the error is raised right away, as `RATE_LIMITED` for a 429 and as `NETWORK` for a 5xx. A 401 and a 403 are never retried.
+A network failure, a 429 and a 5xx are retried once. For a 429 or a 5xx the wait is the `Retry-After` value from Auth0, otherwise half a second. If Auth0 asks to wait more than 10 seconds, the error is raised right away, as `RATE_LIMITED` for a 429 and as `NETWORK` for a 5xx. A `Retry-After` given as an HTTP date is ignored and the half-second wait is used. A 401 and a 403 are never retried.
 
 The platform token is never included in an error message. With a custom `http_client`, the underlying exception is also left out of `cause`, because it may contain the request form.
 
@@ -120,7 +120,7 @@ async def list_deployments() -> str:
 
 ## Testing your code
 
-Pass an `http_client` to avoid calling Auth0. Anything that subclasses `HttpClient` and implements an async `post_form(url, data, timeout)` returning an `HttpResponse` works.
+Pass an `http_client` to avoid calling Auth0. A real tenant always rejects a made-up platform token, so use this only for tests that do not call Auth0. Anything that subclasses `HttpClient` and implements an async `post_form(url, data, timeout)` returning an `HttpResponse` works.
 
 ```python
 from auth0_ai.workload_federation import HttpClient, HttpResponse, WorkloadFederation
@@ -158,7 +158,7 @@ POST /api/v2/clients
   "client_authentication_methods": { "workload_federation": { "issuer_id": "<issuer id>", "rules": [{ "claim": "repository", "pattern": "my-org/*" }] } } }
 ```
 
-3. Grant the client access to your API.
+3. Grant the client access to your API. The API's client access policy must be `require_client_grant`.
 
 ```
 POST /api/v2/client-grants

@@ -67,7 +67,9 @@ class TestConfiguration:
         assert http.calls[0]["data"]["client_id"] == CLIENT_ID
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("domain", [DOMAIN, f"https://{DOMAIN}", f"https://{DOMAIN}/", f" {DOMAIN}/ "])
+    @pytest.mark.parametrize("domain", [
+        DOMAIN, f"https://{DOMAIN}", f"https://{DOMAIN}/", f" {DOMAIN}/ ", f"HTTPS://{DOMAIN}", f"Http://{DOMAIN}/",
+    ])
     async def test_domain_is_normalized(self, domain):
         wf, http, provider = make(domain=domain)
 

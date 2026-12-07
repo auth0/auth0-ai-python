@@ -65,12 +65,15 @@ class TestProviderFailures:
         assert len(calls) == 1
         assert sleeps == []
 
+
 class TestPlatformTokenHandling:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("response", [
         error_response(401, f'{{"echo":"{PLATFORM_TOKEN}"}}'),
         error_response(403, f'{{"error":"access_denied","error_description":"{PLATFORM_TOKEN}"}}'),
+        error_response(403, f'{{"error":"access_denied","error_description":"{PLATFORM_TOKEN} and {PLATFORM_TOKEN}"}}'),
         error_response(400, f'{{"error":"bad","error_description":"{PLATFORM_TOKEN}"}}'),
+        error_response(400, f'{{"error":"bad","error_description":"{PLATFORM_TOKEN} and {PLATFORM_TOKEN}"}}'),
         error_response(503),
         error_response(429),
         ConnectionError(f"failed sending {PLATFORM_TOKEN}"),

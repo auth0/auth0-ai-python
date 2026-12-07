@@ -36,7 +36,7 @@ class WorkloadFederation:
         subject_token_provider: SubjectTokenProvider,
         domain: str | None = None,
         client_id: str | None = None,
-        expiry_buffer: int = DEFAULT_EXPIRY_BUFFER,
+        expiry_buffer: float = DEFAULT_EXPIRY_BUFFER,
         timeout: float = DEFAULT_TIMEOUT,
         http_client: HttpClient | None = None,
     ):

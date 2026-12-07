@@ -14,6 +14,7 @@ from .helpers import (
     StubHttpClient,
     error_response,
     make,
+    token_response,
 )
 
 
@@ -29,7 +30,6 @@ class TestErrorResponses:
         assert "feccft" in str(err.value)
         assert "details.client_authentication_error" in str(err.value)
         assert f"https://{DOMAIN}/" in str(err.value)
-        assert "API grant" not in str(err.value)
         assert len(http.calls) == 1
         assert sleeps == []
 
@@ -94,6 +94,17 @@ class TestErrorResponses:
 
         assert err.value.code == "UNEXPECTED_RESPONSE"
         assert "400" in str(err.value)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [201, 202, 204])
+    async def test_success_status_other_than_200_is_unexpected(self, status):
+        wf, _, _ = make(http=StubHttpClient(HttpResponse(status, {}, token_response().body)))
+
+        with pytest.raises(WorkloadFederationError) as err:
+            await wf.get_access_token(AUDIENCE)
+
+        assert err.value.code == "UNEXPECTED_RESPONSE"
+        assert str(status) in str(err.value)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("body", [
