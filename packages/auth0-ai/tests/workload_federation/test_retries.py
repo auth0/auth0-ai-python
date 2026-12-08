@@ -188,14 +188,14 @@ class TestRetries:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("value", ["11", "600", "inf"])
-    async def test_server_error_retry_after_above_the_limit_is_network_without_waiting(self, value, sleeps):
+    async def test_server_error_retry_after_above_the_limit_is_rate_limited_without_waiting(self, value, sleeps):
         http = StubHttpClient(error_response(503, headers={"retry-after": value}), token_response("ok"))
         wf, _, _ = make(http=http)
 
         with pytest.raises(WorkloadFederationError) as err:
             await wf.get_access_token(AUDIENCE)
 
-        assert err.value.code == "NETWORK"
+        assert err.value.code == "RATE_LIMITED"
         assert "503" in str(err.value)
         assert "was not retried" in str(err.value)
         assert len(http.calls) == 1

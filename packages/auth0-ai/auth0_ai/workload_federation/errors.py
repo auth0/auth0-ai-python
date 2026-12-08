@@ -38,3 +38,6 @@ class WorkloadFederationError(Exception):
         self.cause = cause
         if cause is not None:
             self.__cause__ = cause
+
+    def __reduce__(self):
+        return (type(self), (self.code, str(self), self.cause))

@@ -68,7 +68,7 @@ class TestConfiguration:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("domain", [
-        DOMAIN, f"https://{DOMAIN}", f"https://{DOMAIN}/", f" {DOMAIN}/ ", f"HTTPS://{DOMAIN}", f"Http://{DOMAIN}/",
+        DOMAIN, f"https://{DOMAIN}", f"https://{DOMAIN}/", f" {DOMAIN}/ ", f"HTTPS://{DOMAIN}", f"Http://{DOMAIN}/", DOMAIN.upper(),
     ])
     async def test_domain_is_normalized(self, domain):
         wf, http, provider = make(domain=domain)
@@ -77,6 +77,13 @@ class TestConfiguration:
 
         assert http.calls[0]["url"] == f"https://{DOMAIN}/oauth/token"
         assert provider.audiences == [f"https://{DOMAIN}/"]
+
+    @pytest.mark.parametrize("domain", [
+        f"{DOMAIN}/oauth/token", "my tenant.com", f"user@{DOMAIN}", f"{DOMAIN}?x=1", f"{DOMAIN}#top", f"{DOMAIN}\\path",
+    ])
+    def test_domain_must_be_a_plain_host_name(self, domain):
+        with pytest.raises(ValueError, match="domain"):
+            make(domain=domain)
 
     @pytest.mark.parametrize("secret", [{"client_secret": "secret"}, {"client_assertion_signing_key": "key"}])
     def test_does_not_accept_secrets(self, secret):

@@ -56,7 +56,7 @@ def handle_response(response: HttpResponse, platform_token: str, token_audience:
         retry_after = parse_retry_after(response.headers)
         if retry_after is not None and retry_after > MAX_RETRY_AFTER_SECONDS:
             raise WorkloadFederationError(
-                code,
+                WorkloadFederationError.RATE_LIMITED,
                 f"{summary} and asked to wait {retry_after:g} seconds, "
                 f"which is above the {MAX_RETRY_AFTER_SECONDS:g} second limit, so it was not retried.")
         raise RetryableError(WorkloadFederationError(code, f"{summary}."), retry_after)

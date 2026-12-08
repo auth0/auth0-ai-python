@@ -1,5 +1,6 @@
 """Tests for get_access_token, its cache and concurrent calls."""
 import asyncio
+import gc
 import json
 import time
 
@@ -152,6 +153,22 @@ class TestCache:
         assert len(http.calls) == 2
 
     @pytest.mark.asyncio
+    async def test_token_is_reused_until_the_expiry_buffer_and_then_replaced(self, monkeypatch):
+        now = [1_000_000.0]
+        monkeypatch.setattr(time, "time", lambda: now[0])
+        http = StubHttpClient(token_response("old", expires_in=3600), token_response("new"))
+        wf, _, _ = make(http=http, expiry_buffer=60)
+
+        await wf.get_access_token(AUDIENCE)
+        now[0] += 3539
+        assert (await wf.get_access_token(AUDIENCE))["access_token"] == "old"
+        assert len(http.calls) == 1
+
+        now[0] += 2
+        assert (await wf.get_access_token(AUDIENCE))["access_token"] == "new"
+        assert len(http.calls) == 2
+
+    @pytest.mark.asyncio
     async def test_expiry_buffer_is_configurable(self):
         http = StubHttpClient(token_response("old", expires_in=30), token_response("new"))
         wf, _, _ = make(http=http, expiry_buffer=0)
@@ -270,6 +287,31 @@ class TestConcurrency:
 
         assert (await second)["access_token"] == "access-1"
         assert len(http.calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_failure_after_the_caller_was_cancelled_is_not_left_unreported(self):
+        reported = []
+        asyncio.get_running_loop().set_exception_handler(lambda loop, context: reported.append(context))
+        release = asyncio.Event()
+
+        async def provider(audience):
+            await release.wait()
+            raise RuntimeError("late failure")
+
+        wf, _, _ = make(provider=provider)
+        caller = asyncio.ensure_future(wf.get_access_token(AUDIENCE))
+        await asyncio.sleep(0)
+        caller.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await caller
+
+        release.set()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        gc.collect()
+
+        assert wf._in_flight == {}
+        assert reported == []
 
     @pytest.mark.asyncio
     async def test_failed_exchange_does_not_block_the_next_call(self):

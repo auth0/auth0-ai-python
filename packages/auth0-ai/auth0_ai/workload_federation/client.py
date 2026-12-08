@@ -5,6 +5,7 @@ WorkloadFederation, which gets Auth0 access tokens for a workload from its platf
 import asyncio
 import inspect
 import os
+import re
 import time
 
 from auth0_ai.stores import InMemoryStore, SubStore
@@ -51,7 +52,7 @@ class WorkloadFederation:
 
         Raises:
             WorkloadFederationError: With code CONFIG_MISSING when the provider, domain or client_id is missing.
-            ValueError: If expiry_buffer is not a number of zero or more, or timeout is not a number above zero.
+            ValueError: If domain is not a plain host name, expiry_buffer is not a number of zero or more, or timeout is not a number above zero.
         """
         if not is_finite_number(expiry_buffer) or expiry_buffer < 0:
             raise ValueError("expiry_buffer must be a number of seconds, zero or more.")
@@ -69,6 +70,8 @@ class WorkloadFederation:
             raise WorkloadFederationError(
                 WorkloadFederationError.CONFIG_MISSING,
                 "The Auth0 domain is missing. Pass domain or set AUTH0_DOMAIN.")
+        if re.search(r"[\s/\\?#@]", domain):
+            raise ValueError(f"domain must be a host name such as example.us.auth0.com, without a scheme or a path. Got {domain!r}.")
         if not client_id:
             raise WorkloadFederationError(
                 WorkloadFederationError.CONFIG_MISSING,
@@ -118,7 +121,9 @@ class WorkloadFederation:
             self._in_flight[audience] = task
             task.add_done_callback(lambda done: self._finish(audience, done))
 
-        return dict(await asyncio.shield(task))
+        # Unlike shield, wait does not log when a cancelled caller's exchange fails later.
+        await asyncio.wait({task})
+        return dict(task.result())
 
     def _finish(self, audience: str, task: asyncio.Task) -> None:
         self._in_flight.pop(audience, None)

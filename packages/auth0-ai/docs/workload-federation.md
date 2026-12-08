@@ -42,7 +42,7 @@ token = await federation.get_access_token("https://api.example.com")
 | `timeout` | Total timeout in seconds of each token request. Defaults to `5`. |
 | `http_client` | The HTTP client used for the token request. Defaults to an `aiohttp` based client that honors the `HTTPS_PROXY` and `NO_PROXY` environment variables. See [Testing your code](#testing-your-code). |
 
-A missing provider, domain or client ID raises `WorkloadFederationError` with the code `CONFIG_MISSING`. An `expiry_buffer` below zero or a `timeout` of zero or less raises `ValueError`.
+A missing provider, domain or client ID raises `WorkloadFederationError` with the code `CONFIG_MISSING`. A `domain` that is not a plain host name, an `expiry_buffer` below zero or a `timeout` of zero or less raises `ValueError`.
 
 ## Getting the platform token
 
@@ -59,7 +59,7 @@ import aiohttp
 async def get_platform_token(audience: str) -> str:
     url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
     headers = {"Authorization": f"bearer {os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']}"}
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
         async with session.get(url, params={"audience": audience}, headers=headers) as response:
             return (await response.json())["value"]
 ```
@@ -74,7 +74,7 @@ def get_platform_token(audience: str) -> str:
 
 The function is called for every exchange, so where the platform allows it, return a newly issued token each time and keep its lifetime short. The Kubernetes file above returns the same token until the platform rotates it. Auth0 does not currently reject a platform token that is presented twice while it is still valid. Auth0 accepts platform tokens of up to 4096 characters and a lifetime of up to one hour.
 
-A provider that raises, or returns something other than a non-empty string, fails with the code `PROVIDER_FAILED`. A sync function runs on the event loop, so use an async function when getting the token is slow.
+A provider that raises, or returns something other than a non-empty string, fails with the code `PROVIDER_FAILED`. A sync function runs on the event loop, so use an async function when getting the token is slow. The `timeout` parameter applies only to the token request, so give the provider its own timeout. A provider that never returns keeps every call for that audience waiting, including calls with `force_refresh=True`.
 
 ## Caching
 
@@ -93,10 +93,10 @@ Every failure raises `WorkloadFederationError`. Read its `code` to decide what t
 | `INVALID_CLIENT` | Auth0 rejected the platform token (HTTP 401). The reason is in the tenant logs. See [Troubleshooting](#troubleshooting). |
 | `ACCESS_DENIED` | The client has no grant for the API, or the API is not registered (HTTP 403). The message carries the reason from Auth0. |
 | `NETWORK` | The request failed, timed out, or Auth0 answered with a 5xx status. |
-| `RATE_LIMITED` | Auth0 answered with a 429 status. |
+| `RATE_LIMITED` | Auth0 answered with a 429 status, or asked to wait longer than the SDK does. |
 | `UNEXPECTED_RESPONSE` | Any other status, including a redirect, which is not followed. Also a 200 response without a usable `access_token` and `expires_in`. |
 
-A network failure, a 429 and a 5xx are retried once. For a 429 or a 5xx the wait is the `Retry-After` value from Auth0, otherwise half a second. If Auth0 asks to wait more than 10 seconds, the error is raised right away, as `RATE_LIMITED` for a 429 and as `NETWORK` for a 5xx. A `Retry-After` given as an HTTP date is ignored and the half-second wait is used. A 401 and a 403 are never retried.
+A network failure, a 429 and a 5xx are retried once. For a 429 or a 5xx the wait is the `Retry-After` value from Auth0, otherwise half a second. If Auth0 asks to wait more than 10 seconds, the error is raised right away as `RATE_LIMITED`, for a 5xx as well as a 429. A `Retry-After` given as an HTTP date is ignored and the half-second wait is used. A 401 and a 403 are never retried.
 
 The platform token is never included in an error message. With a custom `http_client`, the underlying exception is also left out of `cause`, because it may contain the request form.
 

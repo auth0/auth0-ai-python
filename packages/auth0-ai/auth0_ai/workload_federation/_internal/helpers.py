@@ -15,4 +15,4 @@ def normalize_domain(domain: str | None) -> str:
     for prefix in ("https://", "http://"):
         if value.lower().startswith(prefix):
             value = value[len(prefix):]
-    return value.rstrip("/")
+    return value.rstrip("/").lower()
