@@ -123,6 +123,10 @@ class WorkloadFederation:
             self._in_flight[audience] = task
             task.add_done_callback(lambda done: self._finish(audience, done))
 
+        # Waiting on a task of another loop never wakes up, so fail fast instead.
+        if task.get_loop() is not asyncio.get_running_loop():
+            raise RuntimeError("A WorkloadFederation instance can only be used from one event loop at a time.")
+
         # Unlike shield, wait does not log when a cancelled caller's exchange fails later.
         await asyncio.wait({task})
         return dict(task.result())

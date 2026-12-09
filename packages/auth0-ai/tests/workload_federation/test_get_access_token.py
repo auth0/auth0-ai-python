@@ -118,6 +118,16 @@ class TestGetAccessToken:
 
         assert (await wf.get_access_token(AUDIENCE))["access_token"] == "access-1"
 
+    @pytest.mark.asyncio
+    async def test_cached_token_is_returned_as_a_copy(self):
+        wf, _, _ = make()
+        await wf.get_access_token(AUDIENCE)
+
+        cached = await wf.get_access_token(AUDIENCE)
+        cached["access_token"] = "changed"
+
+        assert (await wf.get_access_token(AUDIENCE))["access_token"] == "access-1"
+
 
 class TestCache:
     @pytest.mark.asyncio
@@ -301,6 +311,24 @@ class TestConcurrency:
                 await caller
             assert err.value.code == "PROVIDER_FAILED"
         assert (await wf.get_access_token(AUDIENCE))["access_token"] == "old"
+
+    @pytest.mark.asyncio
+    async def test_a_call_from_another_event_loop_fails_fast(self):
+        release = asyncio.Event()
+
+        async def provider(audience):
+            await release.wait()
+            return PLATFORM_TOKEN
+
+        wf, _, _ = make(provider=provider)
+        first = asyncio.ensure_future(wf.get_access_token(AUDIENCE))
+        await asyncio.sleep(0)
+
+        with pytest.raises(RuntimeError, match="one event loop"):
+            await asyncio.to_thread(asyncio.run, asyncio.wait_for(wf.get_access_token(AUDIENCE), 2))
+
+        release.set()
+        assert (await first)["access_token"] == "access-1"
 
     @pytest.mark.asyncio
     async def test_concurrent_callers_for_different_audiences_do_not_share(self):

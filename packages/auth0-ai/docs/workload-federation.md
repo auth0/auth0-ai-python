@@ -82,6 +82,8 @@ Tokens are cached in memory per tenant, client and audience, and are reused unti
 
 Concurrent calls for the same audience share one request. Pass `force_refresh=True` to `get_access_token` to skip the cached token, for example after the client's rules changed. A refresh that arrives while another request for the same audience is running joins that request instead of starting its own. So does a normal call, which then gets the new token, or the error if the refresh fails. Auth0 can return the same `access_token` string when it is asked again within the same second.
 
+Use each instance from one event loop. If your code runs `asyncio.run` in several threads, give each thread its own instance.
+
 ## Errors and retries
 
 Every failure raises `WorkloadFederationError`. Read its `code` to decide what to do, and its `cause` for the underlying exception when there is one.
