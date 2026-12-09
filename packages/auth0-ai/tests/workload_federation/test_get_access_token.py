@@ -276,6 +276,33 @@ class TestConcurrency:
         assert len(http.calls) == 2
 
     @pytest.mark.asyncio
+    async def test_normal_call_during_a_failing_forced_refresh_gets_the_error(self):
+        release = asyncio.Event()
+        calls = []
+
+        async def provider(audience):
+            calls.append(audience)
+            if len(calls) > 1:
+                await release.wait()
+                raise RuntimeError("expired credentials")
+            return PLATFORM_TOKEN
+
+        wf, _, _ = make(http=StubHttpClient(token_response("old")), provider=provider)
+        await wf.get_access_token(AUDIENCE)
+
+        refresh = asyncio.ensure_future(wf.get_access_token(AUDIENCE, force_refresh=True))
+        await asyncio.sleep(0)
+        normal = asyncio.ensure_future(wf.get_access_token(AUDIENCE))
+        await asyncio.sleep(0)
+        release.set()
+
+        for caller in (refresh, normal):
+            with pytest.raises(WorkloadFederationError) as err:
+                await caller
+            assert err.value.code == "PROVIDER_FAILED"
+        assert (await wf.get_access_token(AUDIENCE))["access_token"] == "old"
+
+    @pytest.mark.asyncio
     async def test_concurrent_callers_for_different_audiences_do_not_share(self):
         wf, http, _ = make()
 

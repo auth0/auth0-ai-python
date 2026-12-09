@@ -71,7 +71,7 @@ class WorkloadFederation:
                 WorkloadFederationError.CONFIG_MISSING,
                 "The Auth0 domain is missing. Pass domain or set AUTH0_DOMAIN.")
         if re.search(r"[\s/\\?#@]", domain):
-            raise ValueError(f"domain must be a host name such as example.us.auth0.com, without a scheme or a path. Got {domain!r}.")
+            raise ValueError(f"domain must be a host name such as example.us.auth0.com, or an https:// URL of one, without a path. Got {domain!r}.")
         if not client_id:
             raise WorkloadFederationError(
                 WorkloadFederationError.CONFIG_MISSING,
