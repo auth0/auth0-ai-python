@@ -251,6 +251,31 @@ class TestConcurrency:
         assert len(http.calls) == 1
 
     @pytest.mark.asyncio
+    async def test_normal_call_during_a_forced_refresh_gets_the_new_token(self):
+        release = asyncio.Event()
+        platform_tokens = iter([PLATFORM_TOKEN, "second.platform.token"])
+
+        async def provider(audience):
+            token = next(platform_tokens)
+            if token != PLATFORM_TOKEN:
+                await release.wait()
+            return token
+
+        http = StubHttpClient(token_response("old"), token_response("new"))
+        wf, _, _ = make(http=http, provider=provider)
+        await wf.get_access_token(AUDIENCE)
+
+        refresh = asyncio.ensure_future(wf.get_access_token(AUDIENCE, force_refresh=True))
+        await asyncio.sleep(0)
+        normal = asyncio.ensure_future(wf.get_access_token(AUDIENCE))
+        await asyncio.sleep(0)
+        release.set()
+
+        assert (await normal)["access_token"] == "new"
+        assert (await refresh)["access_token"] == "new"
+        assert len(http.calls) == 2
+
+    @pytest.mark.asyncio
     async def test_concurrent_callers_for_different_audiences_do_not_share(self):
         wf, http, _ = make()
 

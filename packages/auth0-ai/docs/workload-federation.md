@@ -72,7 +72,7 @@ def get_platform_token(audience: str) -> str:
         return token_file.read().strip()
 ```
 
-The function is called for every exchange, so where the platform allows it, return a newly issued token each time and keep its lifetime short. The Kubernetes file above returns the same token until the platform rotates it. Auth0 does not currently reject a platform token that is presented twice while it is still valid. Auth0 accepts platform tokens of up to 4096 characters and a lifetime of up to one hour.
+The function is called for every exchange, so where the platform allows it, return a newly issued token each time and keep its lifetime short. The Kubernetes file above returns the same token until the platform rotates it. Auth0 accepts platform tokens of up to 4096 characters and a lifetime of up to one hour.
 
 A provider that raises, or returns something other than a non-empty string, fails with the code `PROVIDER_FAILED`. A sync function runs on the event loop, so use an async function when getting the token is slow. The `timeout` parameter applies only to the token request, so give the provider its own timeout. A provider that never returns keeps every call for that audience waiting, including calls with `force_refresh=True`.
 
@@ -142,8 +142,7 @@ Workload Federation must be enabled for your tenant. While it is off, every toke
 
 Use the Management API with a token that has the scopes `create:workload_identity_issuers`, `create:clients`, `create:client_credentials`, `update:client_credentials` and `create:client_grants`. The client sets `client_authentication_methods`, which needs `create:client_credentials`, and changing it later needs `update:client_credentials`.
 
-1. Register the platform as an issuer. `jwks_uri` is where the platform publishes its public keys, and `mappings` lists the platform token claims your client rules can use. Mapped claims are written to your tenant logs on every successful exchange, so only map claims you are happy to see there.
-
+1. Register the platform as an issuer. `jwks_uri` is where the platform publishes its public keys, and `mappings` lists the platform token claims your client rules can use.
 ```
 POST /api/v2/workload-identity-issuers
 { "display_name": "My platform", "issuer": "https://token.example.com", "jwks_uri": "https://token.example.com/.well-known/jwks.json",
@@ -165,7 +164,7 @@ POST /api/v2/client-grants
 { "client_id": "<client id>", "audience": "https://api.example.com", "scope": ["read:data"], "subject_type": "client" }
 ```
 
-The platform token must be issued for `https://<your tenant or custom domain>/`, which is the value `subject_token_provider` receives. It must also carry its own `sub` claim, even when you map a different claim.
+The platform token must be issued for `https://<your tenant or custom domain>/`, which is the value `subject_token_provider` receives. It must also carry its own `sub` claim, even when you map a different claim. Make sure the platform token carries a `kid`. Without one, Auth0 may not find the right key when the issuer publishes several keys.
 
 ## Troubleshooting
 

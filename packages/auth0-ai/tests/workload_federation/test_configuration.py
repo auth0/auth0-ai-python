@@ -68,7 +68,7 @@ class TestConfiguration:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("domain", [
-        DOMAIN, f"https://{DOMAIN}", f"https://{DOMAIN}/", f" {DOMAIN}/ ", f"HTTPS://{DOMAIN}", f"Http://{DOMAIN}/", DOMAIN.upper(),
+        DOMAIN, f"https://{DOMAIN}", f"https://{DOMAIN}/", f" {DOMAIN}/ ", f"HTTPS://{DOMAIN}", DOMAIN.upper(),
     ])
     async def test_domain_is_normalized(self, domain):
         wf, http, provider = make(domain=domain)
@@ -79,7 +79,7 @@ class TestConfiguration:
         assert provider.audiences == [f"https://{DOMAIN}/"]
 
     @pytest.mark.parametrize("domain", [
-        f"{DOMAIN}/oauth/token", "my tenant.com", f"user@{DOMAIN}", f"{DOMAIN}?x=1", f"{DOMAIN}#top", f"{DOMAIN}\\path",
+        f"{DOMAIN}/oauth/token", f"http://{DOMAIN}", f"HTTP://{DOMAIN}/", "my tenant.com", f"user@{DOMAIN}", f"{DOMAIN}?x=1", f"{DOMAIN}#top", f"{DOMAIN}\\path",
     ])
     def test_domain_must_be_a_plain_host_name(self, domain):
         with pytest.raises(ValueError, match="domain"):

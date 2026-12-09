@@ -10,9 +10,8 @@ def is_finite_number(value: Any) -> bool:
 
 
 def normalize_domain(domain: str | None) -> str:
-    """Strip whitespace, a leading http:// or https:// and trailing slashes from a domain."""
+    """Strip whitespace, a leading https:// and trailing slashes from a domain, and lowercase it."""
     value = (domain or "").strip()
-    for prefix in ("https://", "http://"):
-        if value.lower().startswith(prefix):
-            value = value[len(prefix):]
+    if value.lower().startswith("https://"):
+        value = value[len("https://"):]
     return value.rstrip("/").lower()

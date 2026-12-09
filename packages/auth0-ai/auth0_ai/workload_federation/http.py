@@ -30,6 +30,7 @@ class HttpClient(ABC):
     The HTTP client WorkloadFederation uses to call the token endpoint.
 
     Any exception raised by post_form is treated as a network failure.
+    A custom client should not follow redirects, because a 307 or 308 would send the platform token to another address.
     """
 
     @abstractmethod

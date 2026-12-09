@@ -110,12 +110,14 @@ class WorkloadFederation:
             raise ValueError("audience is required and must be a non-blank string.")
         audience = audience.strip()
 
-        if not force_refresh:
+        # A call that arrives during a refresh waits for it instead of reading the stale cached token.
+        task = self._in_flight.get(audience)
+        if task is None and not force_refresh:
             cached = await self._token_store.get([], audience)
             if cached:
                 return dict(cached)
+            task = self._in_flight.get(audience)
 
-        task = self._in_flight.get(audience)
         if task is None:
             task = asyncio.ensure_future(self._exchange_and_cache(audience))
             self._in_flight[audience] = task
