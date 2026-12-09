@@ -16,6 +16,7 @@ auth0-python = "^4.13.0"
 twine = "^6.1.0"
 pytest = "^8.0.0"
 pytest-asyncio = "^0.23.0"
+ruff = ">=0.6"
 
 [build-system]
 requires = ["poetry-core"]

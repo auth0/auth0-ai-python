@@ -1,142 +1,192 @@
 name: Publish Release
 
+# Merging a pull request from a branch named release/<package>-<version> publishes that package.
+# To release another package, add it to PACKAGES in the prepare job and add a trusted publisher for it on PyPI.
+
 on:
-  workflow_dispatch:
-    inputs:
-      package:
-        description: Package folder to release
-        type: choice
-        required: true
-        options:
-          - auth0-ai-mcp
+  pull_request:
+    types:
+      - closed
 
 permissions:
   contents: read
 
-env:
-  PACKAGE: ${{ inputs.package }}
-  PACKAGE_DIR: packages/${{ inputs.package }}
-
 jobs:
-  rl-scanner:
+  prepare:
+    name: Prepare
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'release/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Configure Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Build artifact
-        working-directory: ${{ env.PACKAGE_DIR }}
-        run: |
-          pip install --user --upgrade pip
-          pip install --user pipx
-          pipx ensurepath
-          pipx install poetry
-          poetry config virtualenvs.in-project true
-          poetry install --with dev
-          poetry build
-          tar -czvf "${{ github.workspace }}/${PACKAGE}.tgz" *
-
-      - name: Get version
-        id: get_version
-        uses: ./.github/actions/get-version
-        with:
-          path: ${{ env.PACKAGE_DIR }}/.version
-
-      - name: Run RL Scanner
-        uses: auth0/devsecops-tooling/.github/actions/rl-scan@main
-        with:
-          artifact-name: ${{ env.PACKAGE }}
-          artifact-path: "${{ github.workspace }}/${{ env.PACKAGE }}.tgz"
-          version: ${{ steps.get_version.outputs.version }}
-          RLSECURE_LICENSE: ${{ secrets.RLSECURE_LICENSE }}
-          RLSECURE_SITE_KEY: ${{ secrets.RLSECURE_SITE_KEY }}
-          SIGNAL_HANDLER_TOKEN: ${{ secrets.SIGNAL_HANDLER_TOKEN }}
-          SIGNAL_HANDLER_DOMAIN: ${{ secrets.SIGNAL_HANDLER_DOMAIN }}
-          PRODSEC_TOOLS_ARN: ${{ secrets.PRODSEC_TOOLS_ARN }}
-          PRODSEC_TOOLS_USER: ${{ secrets.PRODSEC_TOOLS_USER }}
-          PRODSEC_TOOLS_TOKEN: ${{ secrets.PRODSEC_TOOLS_TOKEN }}
-          PRODSEC_PYTHON_TOOLS_REPO: ${{ secrets.PRODSEC_PYTHON_TOOLS_REPO }}
-
-  publish-pypi:
-    name: "PyPI"
-    runs-on: ubuntu-latest
-    needs: rl-scanner
-    environment: release
-    permissions:
-      contents: write
-      id-token: write # Required for trusted publishing to PyPI
+    outputs:
+      package: ${{ steps.release.outputs.package }}
+      version: ${{ steps.release.outputs.version }}
+      dir: ${{ steps.release.outputs.dir }}
+      id: ${{ steps.release.outputs.id }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+    env:
+      PACKAGES: auth0-ai
+      BRANCH: ${{ github.event.pull_request.head.ref }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          fetch-tags: true
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
-      - id: get_version
-        uses: ./.github/actions/get-version
-        with:
-          path: ${{ env.PACKAGE_DIR }}/.version
+      - name: Read the package and version from the branch name
+        id: release
+        run: |
+          package=""
+          version=""
+          for name in ${PACKAGES}; do
+            if [[ "${BRANCH}" =~ ^release/${name}-([0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?)$ ]]; then
+              package="${name}"
+              version="${BASH_REMATCH[1]}"
+            fi
+          done
+          if [ -z "${package}" ]; then
+            echo "::error::The branch is not release/<package>-<version> for one of these packages: ${PACKAGES}"
+            exit 1
+          fi
+          prerelease=false
+          if [[ "${version}" =~ (a|b|rc)[0-9]+$ ]]; then
+            prerelease=true
+          fi
+          {
+            echo "package=${package}"
+            echo "version=${version}"
+            echo "dir=packages/${package}"
+            echo "id=${package}-${version}"
+            echo "prerelease=${prerelease}"
+          } >> "${GITHUB_OUTPUT}"
 
-      # Tags and release branches are prefixed with the package name so packages do not collide.
-      - id: release_id
-        run: echo "id=${PACKAGE}-${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Check the package files have this version
         env:
-          VERSION: ${{ steps.get_version.outputs.version }}
+          PACKAGE_DIR: ${{ steps.release.outputs.dir }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          file_version=$(head -1 "${PACKAGE_DIR}/.version")
+          project_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "${PACKAGE_DIR}/pyproject.toml" | head -1)
+          if [ "${file_version}" != "${VERSION}" ] || [ "${project_version}" != "${VERSION}" ]; then
+            echo "::error::The branch says ${VERSION}, but .version says ${file_version} and pyproject.toml says ${project_version}."
+            exit 1
+          fi
 
-      - id: get_prerelease
-        uses: ./.github/actions/get-prerelease
-        with:
-          version: ${{ steps.get_version.outputs.version }}
-
-      # Looks up the body of the PR from the release/<package>-<version> branch.
-      - id: get_release_notes
-        uses: ./.github/actions/get-release-notes
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          version: ${{ steps.release_id.outputs.id }}
-          repo_owner: ${{ github.repository_owner }}
-          repo_name: ${{ github.event.repository.name }}
-
-      - uses: ./.github/actions/release-create
+      - id: tag_exists
+        uses: ./.github/actions/tag-exists
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          name: ${{ steps.release_id.outputs.id }}
-          body: ${{ steps.get_release_notes.outputs.release-notes }}
-          tag: ${{ steps.release_id.outputs.id }}
-          commit: ${{ github.sha }}
-          prerelease: ${{ steps.get_prerelease.outputs.prerelease }}
+          tag: ${{ steps.release.outputs.id }}
+
+      - name: Stop if the tag already exists
+        if: steps.tag_exists.outputs.exists == 'true'
+        env:
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: |
+          echo "::error::The tag ${RELEASE_ID} already exists."
+          exit 1
+
+  # TODO: Enable once the packages are added to the trust policy, and add rl-scanner to the needs of publish-pypi.
+  # rl-scanner:
+  #   needs: prepare
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     contents: read
+  #     id-token: write
+  #   env:
+  #     PACKAGE: ${{ needs.prepare.outputs.package }}
+  #     PACKAGE_DIR: ${{ needs.prepare.outputs.dir }}
+  #   steps:
+  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  #       with:
+  #         ref: ${{ github.event.pull_request.merge_commit_sha }}
+  #
+  #     - name: Configure Python
+  #       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+  #       with:
+  #         python-version: "3.12"
+  #
+  #     - name: Install Poetry
+  #       uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
+  #       with:
+  #         version: "2.4.1"
+  #         virtualenvs-create: true
+  #         virtualenvs-in-project: true
+  #         installer-parallel: true
+  #
+  #     - name: Build artifact
+  #       working-directory: ${{ env.PACKAGE_DIR }}
+  #       run: |
+  #         poetry install --with dev
+  #         poetry build
+  #         tar -czvf "${{ github.workspace }}/${PACKAGE}.tgz" *
+  #
+  #     - name: Run RL Scanner
+  #       uses: auth0/devsecops-tooling/.github/actions/rl-scan@e29f26478db18ff0bcbe4bc447a8fbd54fbeec9e # main on 2026-11-27
+  #       with:
+  #         artifact-name: ${{ env.PACKAGE }}
+  #         artifact-path: "${{ github.workspace }}/${{ env.PACKAGE }}.tgz"
+  #         version: ${{ needs.prepare.outputs.version }}
+  #         RLSECURE_LICENSE: ${{ secrets.RLSECURE_LICENSE }}
+  #         RLSECURE_SITE_KEY: ${{ secrets.RLSECURE_SITE_KEY }}
+  #         SIGNAL_HANDLER_TOKEN: ${{ secrets.SIGNAL_HANDLER_TOKEN }}
+  #         SIGNAL_HANDLER_DOMAIN: ${{ secrets.SIGNAL_HANDLER_DOMAIN }}
+  #         PRODSEC_TOOLS_ARN: ${{ secrets.PRODSEC_TOOLS_ARN }}
+  #         PRODSEC_TOOLS_USER: ${{ secrets.PRODSEC_TOOLS_USER }}
+  #         PRODSEC_TOOLS_TOKEN: ${{ secrets.PRODSEC_TOOLS_TOKEN }}
+  #         PRODSEC_PYTHON_TOOLS_REPO: ${{ secrets.PRODSEC_PYTHON_TOOLS_REPO }}
+
+  publish-pypi:
+    name: PyPI
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write # Required for trusted publishing to PyPI
+    env:
+      PACKAGE_DIR: ${{ needs.prepare.outputs.dir }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Configure Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
-      - name: Configure dependencies
-        working-directory: ${{ env.PACKAGE_DIR }}
-        run: |
-          pip install --user --upgrade pip
-          pip install --user pipx
-          pipx ensurepath
-          pipx install poetry
-          poetry config virtualenvs.in-project true
-          poetry install --with dev
+      - name: Install Poetry
+        uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
+        with:
+          version: "2.4.1"
+          virtualenvs-create: true
+          virtualenvs-in-project: true
+          installer-parallel: true
 
       - name: Build release
         working-directory: ${{ env.PACKAGE_DIR }}
-        run: poetry build
+        run: |
+          poetry install --with dev
+          poetry build
 
       - name: Publish release
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: ${{ env.PACKAGE_DIR }}/dist/
+
+      # Created after the upload so a failed upload can be re-run. If this step fails, create the release by hand.
+      - uses: ./.github/actions/release-create
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          name: ${{ needs.prepare.outputs.id }}
+          body: ${{ github.event.pull_request.body }}
+          tag: ${{ needs.prepare.outputs.id }}
+          commit: ${{ github.event.pull_request.merge_commit_sha }}
+          prerelease: ${{ needs.prepare.outputs.prerelease }}

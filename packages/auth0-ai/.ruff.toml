@@ -1,0 +1,30 @@
+line-length = 100
+target-version = "py311"
+
+# Code that predates these rules. Remove an entry once its path is cleaned up.
+extend-exclude = [
+    "auth0_ai/authorizers",
+    "auth0_ai/credentials.py",
+    "auth0_ai/interrupts",
+    "auth0_ai/stores",
+    "auth0_ai/utils.py",
+    "tests/test_token_vault_authorizer.py",
+    "tests/test_token_vault_authorizer_protect.py",
+]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "S",   # bandit (security)
+    "PLC0415",  # import outside top level
+]
+ignore = ["E501", "B904"]  # Line too long (handled by black), Exception handling without from
+
+[lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]  # Allow assert and ignore hardcoded password warnings in test files
