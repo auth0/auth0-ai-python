@@ -173,6 +173,8 @@ The platform token must be issued for `https://<your tenant or custom domain>/`,
 
 Every problem with the platform token returns `INVALID_CLIENT`, and the reason is in the tenant logs. Look for a `feccft` entry and read `details.client_authentication_error`. The usual causes are a platform token with the wrong audience or no `sub` claim, an issuer that does not match, a rule that does not match, and a tenant where Workload Federation is not enabled (see [One-time tenant setup](#one-time-tenant-setup)).
 
+If the reason is `'sub' claim does not equal 'client_id'`, Auth0 did not handle the request as Workload Federation. Check that it is enabled for your tenant and that `client_id` is your Workload Federation client.
+
 A 401 can also be temporary, for example while Auth0 cannot reach the issuer's `jwks_uri`. Try again after a short wait before changing the setup.
 
 A client with no grant for the requested API, or an API that is not registered, is reported separately as `ACCESS_DENIED` with the reason from Auth0.
