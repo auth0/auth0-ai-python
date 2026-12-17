@@ -34,6 +34,10 @@ token = await federation.get_access_token("https://api.example.com")
 
 See the [Workload Federation guide](https://github.com/auth0/auth0-ai-python/blob/main/packages/auth0-ai/docs/workload-federation.md) for configuration, getting the platform token, error handling and the one-time tenant setup.
 
+## Telemetry
+
+Requests to Auth0 carry an `Auth0-Client` header with the SDK name and version, and the Python and `auth0-python` versions, plus a `User-Agent` header. Set `telemetry` to `False` in the `auth0` options to turn it off. It is a base64 encoded JSON object, so you can check what is sent.
+
 ---
 
 <p align="center">
