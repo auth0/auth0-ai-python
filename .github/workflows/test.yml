@@ -27,12 +27,8 @@ jobs:
         working-directory: ${{ matrix.package }}
     strategy:
       matrix:
-        package: [packages/auth0-ai]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-        exclude:
-          # Needs Python 3.11 or newer.
-          - package: packages/auth0-ai
-            python-version: "3.10"
+        package: [packages/auth0-ai, packages/auth0-ai-langchain, packages/auth0-ai-llamaindex, packages/auth0-ai-ms-agent]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
     - name: Checkout code
