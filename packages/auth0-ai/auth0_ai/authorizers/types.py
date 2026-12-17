@@ -14,6 +14,7 @@ class Auth0ClientParams(TypedDict):
         telemetry (bool, optional): Enable or disable telemetry (defaults to True).
         timeout (float or tuple, optional): Change the requests connect and read timeout. Pass a tuple to specify both values separately or a float to set both to it (defaults to 5.0 for both).
         protocol (str, optional): Useful for testing (defaults to 'https').
+        client_info (dict, optional): Identity of a package built on auth0-ai, sent in the Auth0-Client header. It needs a non-empty string 'name' and 'version', and may have an 'env' dict of strings. Ignored when telemetry is False.
     """
     domain: Optional[str]
     client_id: Optional[str]
@@ -23,6 +24,7 @@ class Auth0ClientParams(TypedDict):
     telemetry: Optional[bool]
     timeout: Optional[Union[float, Tuple[float, float]]]
     protocol: Optional[str]
+    client_info: Optional[dict]
 
 ToolInput = ParamSpec("ToolInput")
 TResult = TypeVar("TResult")

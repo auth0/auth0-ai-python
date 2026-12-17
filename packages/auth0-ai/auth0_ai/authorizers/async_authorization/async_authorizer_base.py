@@ -8,9 +8,10 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Callable, Dict, Generic, Optional, Sequence, TypedDict, Union
-from auth0 import Auth0Error
+from auth0.authentication.exceptions import Auth0Error
 from auth0.authentication.back_channel_login import BackChannelLogin
 from auth0.authentication.get_token import GetToken
+from auth0_ai._internal import telemetry
 from auth0_ai.credentials import TokenResponse
 from auth0_ai.authorizers.async_authorization.async_authorizer_params import AsyncAuthorizerParams
 from auth0_ai.authorizers.async_authorization.async_authorization_request import AsyncAuthorizationRequest
@@ -61,6 +62,8 @@ def _ensure_openid_scope(scopes: list[str]) -> str:
 
 class AsyncAuthorizerBase(Generic[ToolInput]):
     def __init__(self, params: AsyncAuthorizerParams[ToolInput], auth0: Auth0ClientParams = None):
+        # Kept out of self.auth0, which is hashed into the store namespace and must not change with versions.
+        client_info = telemetry.build_client_info((auth0 or {}).get("client_info"))
         auth0 = {
             "domain": (auth0 or {}).get("domain", os.getenv("AUTH0_DOMAIN")),
             "client_id": (auth0 or {}).get("client_id", os.getenv("AUTH0_CLIENT_ID")),
@@ -75,8 +78,8 @@ class AsyncAuthorizerBase(Generic[ToolInput]):
         # Remove keys with None values
         auth0 = {k: v for k, v in auth0.items() if v is not None}
 
-        self.back_channel_login = BackChannelLogin(**auth0)
-        self.get_token = GetToken(**auth0)
+        self.back_channel_login = BackChannelLogin(**auth0, client_info=client_info)
+        self.get_token = GetToken(**auth0, client_info=client_info)
         self.auth0 = auth0
         self.params = params
 
