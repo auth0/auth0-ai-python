@@ -1,4 +1,2 @@
-from auth0_ai.authorizers.fga_authorizer import (
-    FGAAuthorizer as FGAAuthorizer,
-    FGAAuthorizerOptions as FGAAuthorizerOptions
-)
+from auth0_ai.authorizers.fga_authorizer import FGAAuthorizer as FGAAuthorizer
+from auth0_ai.authorizers.fga_authorizer import FGAAuthorizerOptions as FGAAuthorizerOptions

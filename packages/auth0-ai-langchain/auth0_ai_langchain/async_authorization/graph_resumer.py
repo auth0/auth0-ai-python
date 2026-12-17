@@ -1,34 +1,42 @@
 import asyncio
+from collections.abc import Callable
 from threading import Event
-from typing import Callable, Optional, Dict, Any, List, TypedDict
+from typing import Any, TypedDict
+
 from auth0_ai.authorizers.async_authorization import AsyncAuthorizationRequest
-from auth0_ai.interrupts.async_authorization_interrupts import AsyncAuthorizationInterrupt, AuthorizationPendingInterrupt, AuthorizationPollingInterrupt
-from auth0_ai_langchain.utils.interrupt import get_auth0_interrupts
+from auth0_ai.interrupts.async_authorization_interrupts import (
+    AsyncAuthorizationInterrupt,
+    AuthorizationPendingInterrupt,
+    AuthorizationPollingInterrupt,
+)
 from langgraph_sdk.client import LangGraphClient
-from langgraph_sdk.schema import Thread, Interrupt
+from langgraph_sdk.schema import Interrupt, Thread
+
+from auth0_ai_langchain.utils.interrupt import get_auth0_interrupts
+
 
 class WatchedThread(TypedDict):
     thread_id: str
     assistant_id: str
     interruption_id: str
     auth_request: AsyncAuthorizationRequest
-    config: Dict[str, Any]
+    config: dict[str, Any]
     last_run: float
 
 class GraphResumerFilters(TypedDict):
     graph_id: str
 
 class GraphResumer:
-    def __init__(self, lang_graph: LangGraphClient, filters: Optional[GraphResumerFilters] = None):
+    def __init__(self, lang_graph: LangGraphClient, filters: GraphResumerFilters | None = None):
         self.lang_graph = lang_graph
         self.filters = filters or {}
-        self.map: Dict[str, WatchedThread] = {}
+        self.map: dict[str, WatchedThread] = {}
         self._stop_event = Event()
-        self._loop_task: Optional[asyncio.Task] = None
+        self._loop_task: asyncio.Task | None = None
 
         # Event callbacks
-        self._resume_callbacks: List[Callable[[WatchedThread], None]] = []
-        self._error_callbacks: List[Callable[[Exception], None]] = []
+        self._resume_callbacks: list[Callable[[WatchedThread], None]] = []
+        self._error_callbacks: list[Callable[[Exception], None]] = []
 
     # Public API to register event callbacks
     def on_resume(self, callback: Callable[[WatchedThread], None]) -> "GraphResumer":
@@ -47,8 +55,8 @@ class GraphResumer:
         for callback in self._error_callbacks:
             callback(error)
 
-    async def _get_all_interrupted_threads(self) -> List[Thread]:
-        interrupted_threads: List[Thread] = []
+    async def _get_all_interrupted_threads(self) -> list[Thread]:
+        interrupted_threads: list[Thread] = []
         offset = 0
 
         while True:
@@ -73,7 +81,7 @@ class GraphResumer:
 
         return interrupted_threads
 
-    def _get_first_interrupt(self, thread: Thread) -> Optional[Interrupt]:
+    def _get_first_interrupt(self, thread: Thread) -> Interrupt | None:
         interrupts = thread["interrupts"]
         if interrupts:
             values = list(interrupts.values())

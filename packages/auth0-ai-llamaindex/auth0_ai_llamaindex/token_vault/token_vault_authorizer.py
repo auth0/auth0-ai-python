@@ -7,8 +7,9 @@ from auth0_ai.authorizers.token_vault_authorizer import (
     TokenVaultAuthorizerParams,
 )
 from auth0_ai.authorizers.types import Auth0ClientParams
-from auth0_ai_llamaindex.utils.tool_wrapper import tool_wrapper
 from llama_index.core.tools import FunctionTool
+
+from auth0_ai_llamaindex.utils.tool_wrapper import tool_wrapper
 
 
 class TokenVaultAuthorizer(TokenVaultAuthorizerBase, ABC):

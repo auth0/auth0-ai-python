@@ -2,11 +2,12 @@ from contextlib import asynccontextmanager, contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from auth0_ai_llamaindex.FGARetriever import FGARetriever
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import Node, NodeWithScore, QueryBundle
 from openfga_sdk import ClientConfiguration
 from openfga_sdk.client.client import ClientBatchCheckItem
+
+from auth0_ai_llamaindex.FGARetriever import FGARetriever
 
 
 @pytest.fixture

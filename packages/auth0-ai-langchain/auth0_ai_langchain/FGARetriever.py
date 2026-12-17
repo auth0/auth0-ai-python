@@ -1,15 +1,15 @@
 import json
 import os
+from collections.abc import Callable
 
-from typing import Callable, Optional
-from langchain_core.retrievers import BaseRetriever
 from langchain_core.documents import Document
-from openfga_sdk.client.client import ClientBatchCheckRequest
-from pydantic import PrivateAttr
+from langchain_core.retrievers import BaseRetriever
 from openfga_sdk import ClientConfiguration, OpenFgaClient
+from openfga_sdk.client.client import ClientBatchCheckRequest
 from openfga_sdk.client.models import ClientBatchCheckItem
-from openfga_sdk.sync import OpenFgaClient as OpenFgaClientSync
 from openfga_sdk.credentials import CredentialConfiguration, Credentials
+from openfga_sdk.sync import OpenFgaClient as OpenFgaClientSync
+from pydantic import PrivateAttr
 
 
 def _check_key(check) -> tuple:
@@ -35,7 +35,7 @@ class FGARetriever(BaseRetriever):
         self,
         retriever: BaseRetriever,
         build_query: Callable[[Document], ClientBatchCheckItem],
-        fga_configuration: Optional[ClientConfiguration] = None,
+        fga_configuration: ClientConfiguration | None = None,
     ):
         """
         Initialize the FGARetriever with the specified retriever, query builder, and configuration.
