@@ -28,11 +28,11 @@ _AUTH0_CONFIG = {
     "client_secret": "test_client_secret",
 }
 
-_TOKEN_VAULT_PARAMS = dict(
-    connection="google-oauth2",
-    scopes=["openid"],
-    refresh_token="test_refresh_token",
-)
+_TOKEN_VAULT_PARAMS = {
+    "connection": "google-oauth2",
+    "scopes": ["openid"],
+    "refresh_token": "test_refresh_token",
+}
 
 # Credentials returned by the mocked HTTP layer for the "authorization passes" path.
 _MOCK_CREDENTIALS: TokenResponse = {

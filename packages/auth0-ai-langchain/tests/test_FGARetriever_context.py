@@ -10,11 +10,12 @@ from contextlib import asynccontextmanager, contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from auth0_ai_langchain.FGARetriever import FGARetriever
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 from openfga_sdk import ClientConfiguration, RelationshipCondition
 from openfga_sdk.client.models import ClientBatchCheckItem, ClientTuple
+
+from auth0_ai_langchain.FGARetriever import FGARetriever
 
 
 def _make_check(context, contextual_tuples=None):

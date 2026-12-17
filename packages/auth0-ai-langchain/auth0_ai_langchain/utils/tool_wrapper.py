@@ -1,8 +1,11 @@
-from typing import Callable
-from typing_extensions import Annotated
-from pydantic import create_model
-from langchain_core.tools import BaseTool, tool as create_tool, InjectedToolCallId
+from collections.abc import Callable
+from typing import Annotated
+
 from langchain_core.runnables import RunnableConfig
+from langchain_core.tools import BaseTool, InjectedToolCallId
+from langchain_core.tools import tool as create_tool
+from pydantic import create_model
+
 
 def tool_wrapper(tool: BaseTool, protect_fn: Callable) -> BaseTool:
 

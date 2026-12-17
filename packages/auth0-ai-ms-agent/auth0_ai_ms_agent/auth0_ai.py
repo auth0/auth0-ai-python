@@ -3,17 +3,19 @@
 Provides decorators to secure MS Agent tools using Auth0 authorization flows.
 """
 
-from typing import Callable, Optional
+from collections.abc import Callable
+
 from agent_framework import FunctionTool
 from auth0_ai.authorizers.token_vault_authorizer import TokenVaultAuthorizerParams
 from auth0_ai.authorizers.types import Auth0ClientParams
+
 from auth0_ai_ms_agent.token_vault.token_vault_authorizer import TokenVaultAuthorizer
 
 
 class Auth0AI:
     """Provides decorators to secure MS Agent tools using Auth0 authorization flows."""
 
-    def __init__(self, auth0: Optional[Auth0ClientParams] = None):
+    def __init__(self, auth0: Auth0ClientParams | None = None):
         """Initializes the Auth0AI instance.
 
         Args:

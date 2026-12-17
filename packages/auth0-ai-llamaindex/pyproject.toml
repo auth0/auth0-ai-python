@@ -20,6 +20,7 @@ pytest-asyncio = "^1.1.0"
 [tool.poetry.group.dev.dependencies]
 auth0-ai = { path = "../auth0-ai", develop = true }
 twine = "^6.1.0"
+ruff = ">=0.6"
 
 [build-system]
 requires = ["poetry-core>=2.0.0"]

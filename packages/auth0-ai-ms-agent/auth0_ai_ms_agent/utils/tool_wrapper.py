@@ -1,6 +1,8 @@
 import inspect
 import uuid
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
+
 from agent_framework import FunctionTool
 from auth0_ai.interrupts.token_vault_interrupt import TokenVaultInterrupt
 

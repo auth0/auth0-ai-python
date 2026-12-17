@@ -1,8 +1,11 @@
 import inspect
 import uuid
-from typing import Callable
+from collections.abc import Callable
+
 from llama_index.core.tools import FunctionTool
+
 from auth0_ai_llamaindex.context import ai_context
+
 
 def tool_wrapper(tool: FunctionTool, protect_fn: Callable) -> FunctionTool:
     async def tool_fn(*args, **kwargs):

@@ -1,19 +1,19 @@
 import json
 import os
-from typing import Callable, Optional, List
-from llama_index.core.retrievers import BaseRetriever
-from pydantic import PrivateAttr
-from openfga_sdk import ClientConfiguration, OpenFgaClient
-from openfga_sdk.client.client import ClientBatchCheckRequest
-from openfga_sdk.client.models import ClientBatchCheckItem
-from openfga_sdk.sync import OpenFgaClient as OpenFgaClientSync
-from openfga_sdk.credentials import CredentialConfiguration, Credentials
+from collections.abc import Callable
 
+from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import (
     BaseNode,
     NodeWithScore,
     QueryBundle,
 )
+from openfga_sdk import ClientConfiguration, OpenFgaClient
+from openfga_sdk.client.client import ClientBatchCheckRequest
+from openfga_sdk.client.models import ClientBatchCheckItem
+from openfga_sdk.credentials import CredentialConfiguration, Credentials
+from openfga_sdk.sync import OpenFgaClient as OpenFgaClientSync
+from pydantic import PrivateAttr
 
 
 def _check_key(check) -> tuple:
@@ -39,7 +39,7 @@ class FGARetriever(BaseRetriever):
         self,
         retriever: BaseRetriever,
         build_query: Callable[[BaseNode], ClientBatchCheckItem],
-        fga_configuration: Optional[ClientConfiguration] = None,
+        fga_configuration: ClientConfiguration | None = None,
     ):
         """
         Initialize the FGARetriever with the specified retriever, query builder, and configuration.
@@ -67,7 +67,7 @@ class FGARetriever(BaseRetriever):
         )
         self._query_builder = build_query
 
-    def _filter_FGA(self, nodes: list[NodeWithScore]) -> List[NodeWithScore]:
+    def _filter_FGA(self, nodes: list[NodeWithScore]) -> list[NodeWithScore]:
         """
         Synchronously filter nodes using OpenFGA.
 
@@ -105,7 +105,7 @@ class FGARetriever(BaseRetriever):
                 and permissions_map[node_to_key[node.id_]]
             ]
 
-    def _retrieve(self, query_bundle: QueryBundle) -> List[NodeWithScore]:
+    def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         """Retrieve nodes given query and filtered by FGA access."""
         nodes = self._retriever._retrieve(query_bundle)
         nodes = self._filter_FGA(nodes)
@@ -113,7 +113,7 @@ class FGARetriever(BaseRetriever):
 
     async def _async_filter_FGA(
         self, nodes: list[NodeWithScore]
-    ) -> List[NodeWithScore]:
+    ) -> list[NodeWithScore]:
         async with OpenFgaClient(self._fga_configuration) as fga_client:
             all_checks = [
                 self._query_builder(nodeWithScore.node) for nodeWithScore in nodes
@@ -143,7 +143,7 @@ class FGARetriever(BaseRetriever):
                 and permissions_map[node_to_key[node.id_]]
             ]
 
-    async def _aretrieve(self, query_bundle: QueryBundle) -> List[NodeWithScore]:
+    async def _aretrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         """Retrieve nodes given query and filtered by FGA access."""
         nodes = await self._retriever._aretrieve(query_bundle)
         nodes = await self._async_filter_FGA(nodes)

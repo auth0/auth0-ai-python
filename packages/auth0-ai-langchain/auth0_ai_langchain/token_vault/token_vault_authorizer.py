@@ -1,13 +1,17 @@
 import copy
 from abc import ABC
-from auth0_ai.authorizers.token_vault_authorizer import TokenVaultAuthorizerBase, \
-    TokenVaultAuthorizerParams
+
+from auth0_ai.authorizers.token_vault_authorizer import (
+    TokenVaultAuthorizerBase,
+    TokenVaultAuthorizerParams,
+)
 from auth0_ai.authorizers.types import Auth0ClientParams
 from auth0_ai.interrupts.token_vault_interrupt import TokenVaultInterrupt
+from langchain_core.runnables import ensure_config
+from langchain_core.tools import BaseTool
+
 from auth0_ai_langchain.utils.interrupt import to_graph_interrupt
 from auth0_ai_langchain.utils.tool_wrapper import tool_wrapper
-from langchain_core.tools import BaseTool
-from langchain_core.runnables import ensure_config
 
 
 async def default_get_refresh_token(*_, **__) -> str | None:

@@ -28,7 +28,7 @@ jobs:
       id: ${{ steps.release.outputs.id }}
       prerelease: ${{ steps.release.outputs.prerelease }}
     env:
-      PACKAGES: auth0-ai
+      PACKAGES: auth0-ai auth0-ai-langchain auth0-ai-llamaindex
       BRANCH: ${{ github.event.pull_request.head.ref }}
 
     steps:

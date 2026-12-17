@@ -10,11 +10,12 @@ from contextlib import asynccontextmanager, contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from auth0_ai_llamaindex.FGARetriever import FGARetriever
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import NodeWithScore
 from openfga_sdk import ClientConfiguration, RelationshipCondition
 from openfga_sdk.client.models import ClientBatchCheckItem, ClientTuple
+
+from auth0_ai_llamaindex.FGARetriever import FGARetriever
 
 
 def _make_check(context, contextual_tuples=None):
