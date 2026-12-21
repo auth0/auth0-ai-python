@@ -122,7 +122,7 @@ async def list_deployments() -> str:
 
 ## Testing your code
 
-Pass an `http_client` to avoid calling Auth0. A real tenant always rejects a made-up platform token, so use this only for tests that do not call Auth0. Anything that subclasses `HttpClient` and implements an async `post_form(url, data, timeout)` returning an `HttpResponse` works. The default client sends the `Auth0-Client` and `User-Agent` headers, so a custom client sets its own if you want them.
+Pass an `http_client` to avoid calling Auth0. A real tenant always rejects a made-up platform token, so use this only for tests that do not call Auth0. Anything that subclasses `HttpClient` and implements an async `post_form(url, data, timeout)` returning an `HttpResponse` works. The default client sends the `Auth0-Client` and `User-Agent` headers. A custom client sends them only if it sets them itself, so it is also how you turn them off.
 
 ```python
 from auth0_ai.workload_federation import HttpClient, HttpResponse, WorkloadFederation

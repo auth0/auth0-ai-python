@@ -5,7 +5,6 @@ from auth0_ai.authorizers.token_vault_authorizer import TokenVaultAuthorizerPara
 from auth0_ai.authorizers.types import Auth0ClientParams
 from llama_index.core.tools import FunctionTool
 
-from auth0_ai_llamaindex._internal import telemetry
 from auth0_ai_llamaindex.async_authorization.async_authorizer import AsyncAuthorizer
 from auth0_ai_llamaindex.context import set_ai_context
 from auth0_ai_llamaindex.token_vault.token_vault_authorizer import TokenVaultAuthorizer
@@ -23,7 +22,7 @@ class Auth0AI:
                 If not provided, values will be automatically read from environment
                 variables: `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_CLIENT_SECRET`.
         """
-        self.auth0 = {**(auth0 or {}), "client_info": telemetry.build_client_info((auth0 or {}).get("client_info"))}
+        self.auth0 = auth0
 
     def with_token_vault(self, **params: TokenVaultAuthorizerParams) -> Callable[[FunctionTool], FunctionTool]:
         """Enables a tool to obtain an access token from a Token Vault identity provider (e.g., Google, Azure AD).

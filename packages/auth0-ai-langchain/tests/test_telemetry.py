@@ -6,7 +6,9 @@ import json
 import pytest
 from auth0_ai.authorizers.token_vault_authorizer import TokenVaultAuthorizerParams
 
+from auth0_ai_langchain import auth0_ai as auth0_ai_module
 from auth0_ai_langchain._internal import telemetry
+from auth0_ai_langchain.async_authorization.async_authorizer import AsyncAuthorizer
 from auth0_ai_langchain.auth0_ai import Auth0AI
 from auth0_ai_langchain.token_vault.token_vault_authorizer import TokenVaultAuthorizer
 
@@ -17,9 +19,12 @@ def decode(header: str) -> dict:
     return json.loads(base64.b64decode(header))
 
 
-def sent_by(auth0: dict) -> dict:
+def token_vault(auth0: dict | None = None) -> TokenVaultAuthorizer:
     params = TokenVaultAuthorizerParams(scopes=["read"], connection="google-oauth2", refresh_token="rt")
-    authorizer = TokenVaultAuthorizer(params, auth0)
+    return TokenVaultAuthorizer(params, auth0)
+
+
+def sent_by(authorizer) -> dict:
     return decode(authorizer.get_token.client.base_headers["Auth0-Client"])
 
 
@@ -58,47 +63,100 @@ class TestBuildClientInfo:
         }
 
 
-class TestAuth0AI:
-    def test_adds_client_info_and_keeps_the_other_options(self):
-        auth0 = Auth0AI({**CONFIG, "timeout": 3.0}).auth0
-
-        assert auth0["domain"] == "test.auth0.com"
-        assert auth0["timeout"] == 3.0
-        assert auth0["client_info"] == telemetry.build_client_info()
-
-    def test_works_without_options(self):
-        assert Auth0AI().auth0 == {"client_info": telemetry.build_client_info()}
-
-    def test_does_not_modify_the_options_it_was_given(self):
-        options = dict(CONFIG)
-
-        Auth0AI(options)
-
-        assert options == CONFIG
-
-    def test_header_reaches_the_client_with_this_package_as_the_client(self):
-        info = sent_by(Auth0AI(CONFIG).auth0)
+class TestTokenVaultAuthorizer:
+    def test_reports_this_package_as_the_client(self):
+        info = sent_by(token_vault(CONFIG))
 
         assert info["name"] == "auth0-ai-langchain"
         assert info["env"]["langchain"] == importlib.metadata.version("langchain")
         assert info["env"]["auth0-ai"] == importlib.metadata.version("auth0-ai")
 
+    def test_works_without_options(self, monkeypatch):
+        monkeypatch.setenv("AUTH0_DOMAIN", "test.auth0.com")
+        monkeypatch.setenv("AUTH0_CLIENT_ID", "client")
+
+        assert sent_by(token_vault())["name"] == "auth0-ai-langchain"
+
+    def test_does_not_modify_the_options_it_was_given(self):
+        options = dict(CONFIG)
+
+        token_vault(options)
+
+        assert options == CONFIG
+
     def test_supplied_client_info_is_reported_as_the_client(self):
-        info = sent_by(Auth0AI({**CONFIG, "client_info": {"name": "app", "version": "1"}}).auth0)
+        info = sent_by(token_vault({**CONFIG, "client_info": {"name": "app", "version": "1"}}))
 
         assert info["name"] == "app"
         assert info["env"]["auth0-ai-langchain"] == importlib.metadata.version("auth0-ai-langchain")
         assert info["env"]["auth0-ai"] == importlib.metadata.version("auth0-ai")
 
     def test_malformed_client_info_is_rejected(self):
-        auth0 = Auth0AI({**CONFIG, "client_info": {"name": "app"}}).auth0
-
         with pytest.raises(ValueError, match="client_info"):
-            sent_by(auth0)
+            token_vault({**CONFIG, "client_info": {"name": "app"}})
 
     def test_no_header_when_telemetry_is_off(self):
-        params = TokenVaultAuthorizerParams(scopes=["read"], connection="google-oauth2", refresh_token="rt")
-
-        authorizer = TokenVaultAuthorizer(params, Auth0AI({**CONFIG, "telemetry": False}).auth0)
+        authorizer = token_vault({**CONFIG, "telemetry": False})
 
         assert "Auth0-Client" not in authorizer.get_token.client.base_headers
+
+    def test_malformed_client_info_is_ignored_when_telemetry_is_off(self):
+        authorizer = token_vault({**CONFIG, "telemetry": False, "client_info": {"name": "app"}})
+
+        assert "Auth0-Client" not in authorizer.get_token.client.base_headers
+
+
+class TestAuth0AI:
+    def test_with_token_vault_reports_this_package(self, monkeypatch):
+        captured = []
+
+        class Spy(TokenVaultAuthorizer):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                captured.append(self)
+
+        monkeypatch.setattr(auth0_ai_module, "TokenVaultAuthorizer", Spy)
+
+        Auth0AI(CONFIG).with_token_vault(scopes=["read"], connection="google-oauth2", refresh_token="rt")
+
+        assert sent_by(captured[0])["name"] == "auth0-ai-langchain"
+
+
+class TestAsyncAuthorizer:
+    PARAMS = {"scopes": ["openid"], "binding_message": "msg", "user_id": "user"}
+
+    def test_reports_this_package_on_both_clients(self):
+        authorizer = AsyncAuthorizer(self.PARAMS, CONFIG)
+
+        for client in (authorizer.get_token, authorizer.back_channel_login):
+            info = decode(client.client.base_headers["Auth0-Client"])
+            assert info["name"] == "auth0-ai-langchain"
+            assert info["env"]["langchain"] == importlib.metadata.version("langchain")
+
+    def test_supplied_client_info_is_reported_as_the_client(self):
+        authorizer = AsyncAuthorizer(self.PARAMS, {**CONFIG, "client_info": {"name": "app", "version": "1"}})
+
+        info = decode(authorizer.back_channel_login.client.base_headers["Auth0-Client"])
+
+        assert info["name"] == "app"
+        assert info["env"]["auth0-ai-langchain"] == importlib.metadata.version("auth0-ai-langchain")
+
+    def test_no_header_when_telemetry_is_off(self):
+        authorizer = AsyncAuthorizer(self.PARAMS, {**CONFIG, "telemetry": False, "client_info": {"name": "app"}})
+
+        assert "Auth0-Client" not in authorizer.back_channel_login.client.base_headers
+
+    def test_with_async_authorization_reports_this_package(self, monkeypatch):
+        captured = []
+
+        class Spy(AsyncAuthorizer):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                captured.append(self)
+
+        monkeypatch.setattr(auth0_ai_module, "AsyncAuthorizer", Spy)
+
+        Auth0AI(CONFIG).with_async_authorization(**self.PARAMS)
+
+        info = decode(captured[0].back_channel_login.client.base_headers["Auth0-Client"])
+        assert info["name"] == "auth0-ai-langchain"

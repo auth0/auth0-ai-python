@@ -10,6 +10,7 @@ from auth0_ai.interrupts.token_vault_interrupt import TokenVaultInterrupt
 from langchain_core.runnables import ensure_config
 from langchain_core.tools import BaseTool
 
+from auth0_ai_langchain._internal import telemetry
 from auth0_ai_langchain.utils.interrupt import to_graph_interrupt
 from auth0_ai_langchain.utils.tool_wrapper import tool_wrapper
 
@@ -30,7 +31,7 @@ class TokenVaultAuthorizer(TokenVaultAuthorizerBase, ABC):
             params = copy.copy(params)
             params.refresh_token.value = default_get_refresh_token
 
-        super().__init__(params, auth0)
+        super().__init__(params, telemetry.with_identity(auth0))
 
     def _handle_authorization_interrupts(self, err: TokenVaultInterrupt) -> None:
         raise to_graph_interrupt(err)

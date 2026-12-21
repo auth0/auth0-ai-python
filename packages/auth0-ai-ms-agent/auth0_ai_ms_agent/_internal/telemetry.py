@@ -33,3 +33,9 @@ def build_client_info(client_info: dict | None = None) -> dict:
     if not isinstance(client_info, dict) or not isinstance(client_info.get("env", {}), dict):
         return client_info
     return {**client_info, "env": {**client_info.get("env", {}), _PACKAGE: version, **env}}
+
+
+def with_identity(auth0: dict | None) -> dict:
+    """Return the auth0 options with the client_info this package reports."""
+    options = auth0 or {}
+    return {**options, "client_info": build_client_info(options.get("client_info"))}

@@ -153,7 +153,7 @@ class TokenVaultAuthorizerBase(Generic[ToolInput]):
         # Remove keys with None values
         self.auth0 = {k: v for k, v in auth0.items() if v is not None}
         # Kept out of self.auth0, which is hashed into the store namespace and must not change with versions.
-        client_info = telemetry.build_client_info((config or {}).get("client_info"))
+        client_info = None if self.auth0.get("telemetry") is False else telemetry.build_client_info((config or {}).get("client_info"))
         self.get_token = GetToken(**self.auth0, client_info=client_info)
 
         # TODO: consider moving this to Auth0AI classes

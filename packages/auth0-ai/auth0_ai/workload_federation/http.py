@@ -33,7 +33,7 @@ class HttpClient(ABC):
 
     Any exception raised by post_form is treated as a network failure.
     A custom client should not follow redirects, because a 307 or 308 would send the platform token to another address.
-    A custom client sets its own Auth0-Client and User-Agent headers, only the default client sends them.
+    A custom client must set its own Auth0-Client and User-Agent headers. Only the default client sends them.
     """
 
     @abstractmethod

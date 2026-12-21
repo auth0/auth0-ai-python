@@ -36,7 +36,7 @@ See the [Workload Federation guide](https://github.com/auth0/auth0-ai-python/blo
 
 ## Telemetry
 
-Requests to Auth0 carry an `Auth0-Client` header with the SDK name and version, and the Python and `auth0-python` versions, plus a `User-Agent` header. Set `telemetry` to `False` in the `auth0` options to turn it off. It is a base64 encoded JSON object, so you can check what is sent.
+Requests to Auth0 carry an `Auth0-Client` header with the SDK name and version, and the Python and `auth0-python` versions, plus a `User-Agent` header. Set `telemetry` to `False` in the `auth0` options of the authorizers to turn it off. `WorkloadFederation` has no such option, so pass a custom `http_client` that does not send the headers. The header value is a base64 encoded JSON object, so you can check what is sent.
 
 ---
 

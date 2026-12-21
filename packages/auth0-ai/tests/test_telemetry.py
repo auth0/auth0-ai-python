@@ -145,6 +145,25 @@ class TestAuthorizers:
         assert "Auth0-Client" not in authorizer.get_token.client.base_headers
 
     @pytest.mark.parametrize("make", [token_vault, async_authorizer])
+    def test_malformed_client_info_is_ignored_when_telemetry_is_off(self, make):
+        authorizer = make({"telemetry": False, "client_info": {"name": "app"}})
+
+        assert "Auth0-Client" not in authorizer.get_token.client.base_headers
+
+    def test_back_channel_login_sends_the_wrapper_identity(self):
+        authorizer = async_authorizer({"client_info": {"name": "app", "version": "1"}})
+
+        info = decode(authorizer.back_channel_login.client.base_headers["Auth0-Client"])
+
+        assert info["name"] == "app"
+        assert info["env"]["auth0-ai"] == installed("auth0-ai")
+
+    def test_back_channel_login_sends_no_header_when_telemetry_is_off(self):
+        authorizer = async_authorizer({"telemetry": False})
+
+        assert "Auth0-Client" not in authorizer.back_channel_login.client.base_headers
+
+    @pytest.mark.parametrize("make", [token_vault, async_authorizer])
     def test_client_info_stays_out_of_the_hashed_config(self, make):
         authorizer = make({"client_info": {"name": "app", "version": "1"}})
 

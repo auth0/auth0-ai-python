@@ -63,7 +63,8 @@ def _ensure_openid_scope(scopes: list[str]) -> str:
 class AsyncAuthorizerBase(Generic[ToolInput]):
     def __init__(self, params: AsyncAuthorizerParams[ToolInput], auth0: Auth0ClientParams = None):
         # Kept out of self.auth0, which is hashed into the store namespace and must not change with versions.
-        client_info = telemetry.build_client_info((auth0 or {}).get("client_info"))
+        telemetry_off = (auth0 or {}).get("telemetry") is False
+        client_info = None if telemetry_off else telemetry.build_client_info((auth0 or {}).get("client_info"))
         auth0 = {
             "domain": (auth0 or {}).get("domain", os.getenv("AUTH0_DOMAIN")),
             "client_id": (auth0 or {}).get("client_id", os.getenv("AUTH0_CLIENT_ID")),
