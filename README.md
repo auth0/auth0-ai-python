@@ -10,8 +10,15 @@ Developers are using LLMs to build generative AI applications that deliver power
 - **Call APIs on users' behalf**: Use secure standards to call APIs from tools, integrating your app with other products.
 - **Authorization for RAG**: Generate more relevant responses while ensuring that the agent incorporates only information the user has access to.
 - **Async Authorization**: Enable agents to operate autonomously in the background while requiring human approval when necessary.
+- **Secure MCP servers**: Verify access tokens, enforce scopes and call downstream APIs on the caller's behalf from your [Model Context Protocol](https://modelcontextprotocol.io) servers.
 
 ## Packages
+
+- [`auth0-ai-mcp`](./packages/auth0-ai-mcp/) -
+  Secure [Model Context Protocol](https://modelcontextprotocol.io) servers with Auth0. Works with the official `mcp` SDK and any ASGI app.
+
+- [`auth0-ai-fastmcp`](./packages/auth0-ai-fastmcp/) -
+  The [FastMCP](https://gofastmcp.com) adapter for `auth0-ai-mcp`.
 
 - [`auth0-ai-llamaindex`](./packages/auth0-ai-llamaindex/) -
   Integration with [LlamaIndex](https://docs.llamaindex.ai/en/stable/) framework.
