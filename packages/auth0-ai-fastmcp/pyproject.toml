@@ -17,7 +17,7 @@ auth0-ai-mcp = ">=1.0.0b0"
 auth0-ai-mcp = { path = "../auth0-ai-mcp", develop = true }
 pytest = "^8.0"
 pytest-asyncio = "^0.23"
-ruff = "^0.6"
+ruff = ">=0.6,<0.18"
 python-dotenv = "^1.0"
 
 [build-system]
