@@ -15,7 +15,7 @@ auth0-ai-mcp = ">=1.0.0b0"
 
 [tool.poetry.group.dev.dependencies]
 auth0-ai-mcp = { path = "../auth0-ai-mcp", develop = true }
-pytest = "^8.0"
+pytest = ">=8,<10"
 pytest-asyncio = "^0.23"
 ruff = "^0.6"
 python-dotenv = "^1.0"
