@@ -7,8 +7,9 @@ from contextlib import asynccontextmanager
 from typing import (Any, Awaitable, Callable, Generic, Optional, TypedDict,
                     Union)
 
-from auth0 import Auth0Error
+from auth0.authentication.exceptions import Auth0Error
 from auth0.authentication.get_token import GetToken
+from auth0_ai._internal import telemetry
 from auth0_ai.authorizers.context import (AuthContext, ContextGetter,
                                           ns_from_context)
 from auth0_ai.authorizers.types import (Auth0ClientParams,
@@ -151,7 +152,9 @@ class TokenVaultAuthorizerBase(Generic[ToolInput]):
 
         # Remove keys with None values
         self.auth0 = {k: v for k, v in auth0.items() if v is not None}
-        self.get_token = GetToken(**self.auth0)
+        # Kept out of self.auth0, which is hashed into the store namespace and must not change with versions.
+        client_info = None if self.auth0.get("telemetry") is False else telemetry.build_client_info((config or {}).get("client_info"))
+        self.get_token = GetToken(**self.auth0, client_info=client_info)
 
         # TODO: consider moving this to Auth0AI classes
         sub_store = SubStore(params.store or InMemoryStore()

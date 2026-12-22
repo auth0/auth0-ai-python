@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 import aiohttp
 
+from auth0_ai._internal import telemetry
+
 
 @dataclass
 class HttpResponse:
@@ -31,6 +33,7 @@ class HttpClient(ABC):
 
     Any exception raised by post_form is treated as a network failure.
     A custom client should not follow redirects, because a 307 or 308 would send the platform token to another address.
+    A custom client must set its own Auth0-Client and User-Agent headers. Only the default client sends them.
     """
 
     @abstractmethod
@@ -50,7 +53,7 @@ class HttpClient(ABC):
 
 class AiohttpClient(HttpClient):
     """
-    The default HttpClient, built on aiohttp.
+    The default HttpClient, built on aiohttp. It sends the Auth0-Client and User-Agent headers.
     """
 
     async def post_form(self, url: str, data: Mapping[str, str], timeout: float) -> HttpResponse:
@@ -65,7 +68,9 @@ class AiohttpClient(HttpClient):
         Returns:
             HttpResponse with the status, headers and body text of the response.
         """
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout), trust_env=True) as session:
+        async with aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=timeout), trust_env=True, headers=telemetry.build_headers()
+        ) as session:
             async with session.post(url, data=dict(data), allow_redirects=False) as response:
                 return HttpResponse(
                     status=response.status,
