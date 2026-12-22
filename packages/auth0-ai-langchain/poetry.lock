@@ -257,7 +257,7 @@ files = [
 
 [[package]]
 name = "auth0-ai"
-version = "1.1.0"
+version = "1.2.0"
 description = "This package provides base abstractions for authentication and authorization in AI applications."
 optional = false
 python-versions = "^3.11"
@@ -3596,4 +3596,4 @@ cffi = ["cffi (>=2.1.0) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "14e1f2513b4bdfd5031e6aa25b96e8d0be4203049dede8b6bd627878040bab0e"
+content-hash = "23cc448bc33b822a9a81b52859211c3a92d6bc207e1b6e969f41ba8e5737ec99"
