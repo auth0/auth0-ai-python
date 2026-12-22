@@ -273,7 +273,7 @@ files = [
 
 [[package]]
 name = "auth0-ai"
-version = "1.1.0"
+version = "1.2.0"
 description = "This package provides base abstractions for authentication and authorization in AI applications."
 optional = false
 python-versions = "^3.11"
@@ -3903,4 +3903,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "ceee51036b6cc18dcf1c495dc2dce4baacf0331401d1dd3311a276a6b20c4701"
+content-hash = "efb27fc65616f88b152e90e3945936305e9f714cf882eb5150f5278c53fcd623"
